@@ -153,7 +153,7 @@
                 <button type="button" onclick="gaDemoLogin('admin')" class="w-full ga-gold-button rounded-2xl py-4 font-bold">Lihat Panel Admin</button>
                 <button type="button" onclick="gaDemoLogin('user')" class="w-full ga-outline-button rounded-2xl py-4 font-bold">Lihat Dashboard Karyawan</button>
             </div>
-            <p class="text-center text-[9px] text-slate-400 mt-8 font-medium italic">Powered by SkyOps Solution · V1.2.1</p>
+            <p class="text-center text-[9px] text-slate-400 mt-8 font-medium italic">Powered by SkyOps Solution · V1.2.2</p>
         </div>
     </div>
 
@@ -912,8 +912,11 @@
                     </div>
                 </div>
                 <div>
-                    <label class="text-[10px] font-bold text-slate-400 uppercase mb-2 block">URL Tanda Tangan (Opsional)</label>
-                    <input type="url" id="reg-signature" oninput="handleSignatureUrl(this)" class="w-full p-4 bg-slate-50 rounded-2xl outline-none text-sm font-bold border border-slate-100" placeholder="Tempel link Google Drive gambar tanda tangan...">
+                    <label class="text-[10px] font-bold text-slate-400 uppercase mb-2 block">Upload Tanda Tangan (Opsional)</label>
+                    <input type="file" id="reg-signature" accept="image/png,image/jpeg,image/webp" onchange="handleSignatureUpload(this)" class="w-full p-4 bg-slate-50 rounded-2xl outline-none text-sm font-bold border border-slate-100">
+                    <p class="text-[10px] text-slate-500 mt-1">PNG, JPG atau WEBP. Maksimal 5 MB. PNG transparan disarankan.</p>
+                    <p id="signature-upload-status" class="text-xs mt-2 text-slate-500" aria-live="polite"></p>
+                    <button type="button" id="signature-remove" onclick="removeSignature()" class="hidden-element text-xs text-red-600 font-bold mt-2">Hapus tanda tangan</button>
                     <div id="signature-preview-container" class="mt-3 hidden-element border-2 border-dashed border-slate-200 rounded-2xl p-2 bg-slate-50 flex justify-center">
                         <img id="signature-preview" class="max-h-24 object-contain">
                     </div>
@@ -1160,6 +1163,7 @@
         let currentUser = null;
         let dutyHistory = [];
         let profilePicBase64 = null;
+        let signatureDraft="", signaturePending=false, signatureEpoch=0, userSaveBusy=false;
         let birthdayGreetings = [];
         let newsItems = [];
         let newsImageBase64 = null;
@@ -1256,7 +1260,11 @@
                 if (action === "saveUser" || action === "bulkSaveUsers") {
                     for(const u of (action==='saveUser'?[payload]:payload)) {
                         const data={...u}; data.profilePic=await window.fbUpload(data.profilePic,'directory');
-                        await window.fbAccount('save',data); delete u.password; u.profilePic=data.profilePic;
+                        if(!window.GA_DEMO && data.signature?.startsWith('data:image/')){
+                            const path=await window.fbUpload(data.signature,'directory');
+                            data.signature=signatureStorageURL(path);
+                        }
+                        await window.fbAccount('save',data); delete u.password; u.profilePic=data.profilePic; u.signature=data.signature;
                     }
                 } else if (action === "saveLog") {
                     if(!payload) throw Error('Tidak ada sesi');
@@ -2559,9 +2567,7 @@
             document.getElementById('reg-username').value = "";
             document.getElementById('reg-password').value = "";
             
-            document.getElementById('reg-signature').value = "";
-            document.getElementById('signature-preview-container').classList.add('hidden-element');
-            document.getElementById('signature-preview').src = "";
+            resetSignatureDraft();
             
             profilePicBase64 = null;
             document.getElementById('profile-pic-preview').classList.add('hidden-element');
@@ -2597,9 +2603,8 @@
                     document.getElementById('reg-password').value = "";
                     
                     if (u.signature) {
-                        document.getElementById('reg-signature').value = u.signature;
-                        document.getElementById('signature-preview').src = u.signature;
-                        document.getElementById('signature-preview-container').classList.remove('hidden-element');
+                        signatureDraft=u.signature;
+                        renderSignaturePreview();
                     }
 
                     if (u.profilePic) {
@@ -2616,6 +2621,7 @@
             modal.classList.remove('hidden-element');
         };
         window.closeUserForm = function() {
+            resetSignatureDraft();
             document.getElementById('reg-password').value = "";
             document.getElementById('user-form-modal').classList.add('hidden-element');
         };
@@ -2628,29 +2634,62 @@
             document.getElementById('reg-division-manual').classList.toggle('hidden-element', document.getElementById('reg-division').value !== 'manual');
         };
 
-        window.handleSignatureUrl = function(input) {
-            let url = input.value.trim();
-            const previewCont = document.getElementById('signature-preview-container');
-            const previewImg = document.getElementById('signature-preview');
-            
-            if (!url) {
-                previewCont.classList.add('hidden-element');
-                return;
-            }
-
-            const driveRegex = /(?:drive\.google\.com\/file\/d\/|drive\.google\.com\/open\?id=)([\w-]+)/;
-            const match = url.match(driveRegex);
-            if (match && match[1]) {
-                const fileId = match[1];
-                url = `https://lh3.googleusercontent.com/d/${fileId}`;
-                input.value = url;
-            }
-
-            previewImg.src = url;
-            previewCont.classList.remove('hidden-element');
+        // Store only an authenticated Storage reference, never a public download token.
+        function signatureStorageURL(path){
+            return 'https://firebasestorage.googleapis.com/v0/b/'+window.GA_CONFIG.firebase.storageBucket+'/o/'+encodeURIComponent(path);
+        }
+        function signatureStoragePath(value){
+            try{
+                const u=new URL(value), prefix='/v0/b/'+window.GA_CONFIG.firebase.storageBucket+'/o/';
+                if(u.origin!=='https://firebasestorage.googleapis.com'||!u.pathname.startsWith(prefix)||u.search||u.hash)return null;
+                const path=decodeURIComponent(u.pathname.slice(prefix.length));
+                return /^attendance-media\/directory\/[a-zA-Z0-9._-]{1,100}$/.test(path)?path:null;
+            }catch{return null;}
+        }
+        async function signatureImage(value){
+            const path=signatureStoragePath(value);
+            if(!path)return value;
+            const blob=await window.fbMedia(path);
+            return await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob);});
+        }
+        function resetSignatureDraft(){
+            signatureEpoch++;signaturePending=false;signatureDraft='';
+            document.getElementById('reg-signature').disabled=false;
+            document.getElementById('reg-signature').value='';
+            document.getElementById('signature-preview-container').classList.add('hidden-element');
+            document.getElementById('signature-preview').removeAttribute('src');
+            document.getElementById('signature-remove').classList.add('hidden-element');
+            document.getElementById('signature-upload-status').textContent='';
+        }
+        async function renderSignaturePreview(){
+            const epoch=++signatureEpoch, value=signatureDraft;
+            const img=document.getElementById('signature-preview'), status=document.getElementById('signature-upload-status');
+            document.getElementById('signature-remove').classList.toggle('hidden-element',!value);
+            document.getElementById('signature-preview-container').classList.toggle('hidden-element',!value);
+            if(!value){img.removeAttribute('src');return;}
+            status.textContent='Memuat preview...';
+            try{const src=await signatureImage(value);if(epoch!==signatureEpoch)return;img.src=src;status.textContent='Tanda tangan siap disimpan.';}
+            catch(err){if(epoch===signatureEpoch)status.textContent='Preview gagal dimuat. Tanda tangan lama tetap tersimpan.';}
+        }
+        window.removeSignature=()=>{resetSignatureDraft();document.getElementById('signature-upload-status').textContent='Tanda tangan akan dihapus saat disimpan.';};
+        window.handleSignatureUpload=async input=>{
+            const file=input.files[0];if(!file)return;
+            if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>5*1024*1024||!file.size){input.value='';showCustomAlert('Pilih PNG, JPG atau WEBP maksimal 5 MB.');return;}
+            const epoch=++signatureEpoch;signaturePending=true;input.disabled=true;
+            try{
+                const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(file);});
+                const img=await gaLoadImage(data);
+                if(epoch!==signatureEpoch)return;
+                const canvas=document.createElement('canvas'), scale=Math.min(1,1000/img.naturalWidth,400/img.naturalHeight);
+                canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+                canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+                signatureDraft=canvas.toDataURL('image/png');signaturePending=false;input.disabled=false;renderSignaturePreview();
+            }catch(err){if(epoch===signatureEpoch){input.value='';showCustomAlert('Gambar tanda tangan tidak dapat dibaca.');}}
+            finally{if(epoch===signatureEpoch){signaturePending=false;input.disabled=false;}}
         };
 
         async function saveUser() {
+            if(signaturePending||userSaveBusy){showCustomAlert('Tunggu proses upload selesai.');return;}
             const id = document.getElementById('edit-user-id').value,
                 name = document.getElementById('reg-name').value,
                 dob = document.getElementById('reg-dob').value;
@@ -2671,7 +2710,7 @@
             const email = document.getElementById('reg-email').value,
                 user = document.getElementById('reg-username').value,
                 pass = document.getElementById('reg-password').value;
-            const signatureUrl = document.getElementById('reg-signature').value.trim();
+            const signatureUrl = signatureDraft;
             
             if (!name || !rank || !jabatan || !divisi || !user || (!id && !pass)) {
                 showCustomAlert("Form belum lengkap, Wajib diisi!");
@@ -2686,11 +2725,14 @@
             
             if (pass && pass.length < 6) { showCustomAlert("Password minimal 6 karakter."); return; }
             const save = async () => {
-                if (!pass) delete data.password;
-                if ((await callCloud("saveUser", data)).status !== "success") return;
-                document.getElementById("reg-password").value = "";
-                closeUserForm(); renderUserList();
-                showCustomAlert(pass && id ? "Data dan password baru berhasil disimpan." : "Data karyawan berhasil disimpan.");
+                if(userSaveBusy)return;userSaveBusy=true;
+                try{
+                    if (!pass) delete data.password;
+                    if ((await callCloud("saveUser", data)).status !== "success") return;
+                    document.getElementById("reg-password").value = "";
+                    closeUserForm(); renderUserList();
+                    showCustomAlert(pass && id ? "Data dan password baru berhasil disimpan." : "Data karyawan berhasil disimpan.");
+                }finally{userSaveBusy=false;}
             };
             if (id && pass) { askConfirm("Ganti password karyawan ini? Password sebelumnya tidak akan berlaku untuk akun Global Aviation.", save); return; }
             await save();
@@ -3607,7 +3649,7 @@
             if (adminTab === 'all-logs') renderAllLogs();
         };
 
-        window.printFilteredLogs = function() {
+        window.printFilteredLogs = async function() {
             if (!logsReady && !importedBackupLogs.length) { showCustomAlert("Tunggu sinkronisasi riwayat selesai."); return; }
             const nameQuery = document.getElementById('filter-all-name').value.toLowerCase(),
                 startVal = document.getElementById('filter-all-start').value,
@@ -3636,6 +3678,7 @@
             };
 
             const now = new Date(), printWin = window.open('', '_blank');
+            if(!printWin){showCustomAlert('Izinkan pop-up untuk mencetak laporan.');return;}
             let employeeName = "Karyawan", employeeSignatureHtml = '<div style="height:80px; margin:10px auto;"></div>';
             
             const rawNameQuery = document.getElementById('filter-all-name').value.trim();
@@ -3643,7 +3686,10 @@
                 const matchedUser = users.find(u => u.name && u.name.toLowerCase().includes(rawNameQuery.toLowerCase()));
                 if (matchedUser) {
                     employeeName = matchedUser.name;
-                    if (matchedUser.signature) employeeSignatureHtml = '<img src="' + matchedUser.signature + '" class="signature-img">';
+                    if (matchedUser.signature) {
+                        try{const src=await signatureImage(matchedUser.signature);employeeSignatureHtml='<img src="'+src+'" class="signature-img">';}
+                        catch(err){printWin.close();showCustomAlert('Gagal memuat tanda tangan. Periksa koneksi lalu cetak kembali.');return;}
+                    }
                 } else { employeeName = rawNameQuery; }
             }
             
@@ -3668,7 +3714,8 @@
             if(window.GA_DEMO) html=html.replace("<body>","<body><p style=\"text-align:center;color:#8b5e15;font-weight:bold\">SIMULASI — BUKAN LAPORAN RESMI</p>");
             printWin.document.write(html);
             printWin.document.close();
-            setTimeout(() => { printWin.print() }, 500);
+            await Promise.allSettled([...printWin.document.images].map(img=>img.decode()));
+            if(!printWin.closed)printWin.print();
         };
 
         function renderAdminLinkOptions() {
