@@ -1,0 +1,18 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  function member() { return request.auth != null && request.auth.token.attendanceTenant == 'global-aviation-attendance' && request.auth.token.attendanceRole in ['admin','user','news_admin']; }
+  function admin() { return member() && request.auth.token.attendanceRole == 'admin'; }
+  function employee() { return member() && request.auth.token.attendanceRole == 'user'; }
+  function own(v) { return employee() && v == request.auth.token.attendanceId; }
+  match /artifacts/global-aviation-attendance/public/data {
+   match /users/{id} { allow get: if admin() || own(id); allow list: if admin(); }
+   match /directory/{id} { allow read: if admin() || employee(); }
+   match /logs/{id} { allow read: if admin() || own(resource.data.userId); }
+   match /greetings/{id} { allow read: if admin() || own(resource.data.toId); }
+   match /news/{id} { allow read: if member(); }
+   match /settings/{id} { allow get: if id == 'branding' || member(); allow list: if member(); }
+  }
+  // All writes performed by validated callable functions. No public wildcard.
+ }
+}

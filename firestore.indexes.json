@@ -1,0 +1,1 @@
+{"indexes":[{"collectionGroup":"logs","queryScope":"COLLECTION","fields":[{"fieldPath":"userId","order":"ASCENDING"},{"fieldPath":"checkIn.timestamp","order":"ASCENDING"}]},{"collectionGroup":"logs","queryScope":"COLLECTION","fields":[{"fieldPath":"userId","order":"ASCENDING"},{"fieldPath":"checkOut","order":"ASCENDING"}]}],"fieldOverrides":[]}

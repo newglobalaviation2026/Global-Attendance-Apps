@@ -1,0 +1,12 @@
+rules_version = '2';
+service firebase.storage {
+ match /b/{bucket}/o {
+  function member() { return request.auth != null && request.auth.token.attendanceTenant == 'global-aviation-attendance' && request.auth.token.attendanceRole in ['admin','user','news_admin']; }
+  function admin() { return member() && request.auth.token.attendanceRole == 'admin'; }
+  function employee() { return member() && request.auth.token.attendanceRole == 'user'; }
+  function photo() { return request.resource.size <= 5 * 1024 * 1024 && request.resource.size > 0 && request.resource.contentType.matches('image/(jpeg|png|webp)'); }
+  match /attendance-media/directory/{file} { allow get: if admin() || employee(); allow create: if admin() && photo(); }
+  match /attendance-media/logs/{uid}/{file} { allow get: if admin() || (employee() && request.auth.token.attendanceId == uid); allow create: if (admin() || (employee() && request.auth.token.attendanceId == uid)) && photo(); }
+  match /attendance-media/news/{file} { allow get: if member(); allow create: if member() && request.auth.token.attendanceRole in ['admin','news_admin'] && photo(); }
+ }
+}

@@ -1,0 +1,72 @@
+const {onCall,HttpsError}=require('firebase-functions/v2/https');
+const {initializeApp}=require('firebase-admin/app');
+const {getAuth}=require('firebase-admin/auth');
+const {getFirestore}=require('firebase-admin/firestore');
+const {createHash}=require('node:crypto');
+initializeApp();
+const db=getFirestore(),auth=getAuth(),tenant='global-aviation-attendance',base='artifacts/'+tenant+'/public/data';
+const options={region:'asia-southeast2',maxInstances:10};
+const fail=(msg='Data tidak valid')=>{throw new HttpsError('invalid-argument',msg)};
+const check=(v,msg)=>{if(!v)fail(msg)};
+const deny=()=>{throw new HttpsError('permission-denied','Akses ditolak')};
+function actor(req){const t=req.auth?.token;if(t?.attendanceTenant!==tenant||!['admin','user','news_admin'].includes(t.attendanceRole)||!t.attendanceId)deny();return {role:t.attendanceRole,id:String(t.attendanceId),uid:req.auth.uid}}
+const id=v=>{const s=String(v);check(/^[a-zA-Z0-9._-]{1,100}$/.test(s)&&s!=='.'&&s!=='..');return s};
+const str=(v,n=200)=>typeof v==='string'&&v.length<=n&&!/[<>"'&]/.test(v);
+const url=v=>v===''||(str(v,2000)&&/^https:\/\//i.test(v));
+const obj=v=>v&&typeof v==='object'&&!Array.isArray(v);
+const keys=(v,allowed,required=allowed)=>obj(v)&&Object.keys(v).every(k=>allowed.includes(k))&&required.every(k=>Object.hasOwn(v,k));
+const media=(v,folder)=>v==null||v===''||(typeof v==='string'&&v.startsWith('attendance-media/'+folder+'/')&&/^[a-zA-Z0-9._-]{1,100}$/.test(v.slice(('attendance-media/'+folder+'/').length)));
+function alias(u){u=String(u).trim().toLowerCase();if(/^[a-z0-9._-]{1,30}$/.test(u))return 'u-'+Buffer.from(u).toString('hex')+'@attendance.global-aviation.invalid';if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(u)&&u.length<=200)return 'e-'+createHash('sha256').update(u).digest('hex').slice(0,60)+'@attendance.global-aviation.invalid';fail('Username tidak valid')}
+exports.attendanceAccount=onCall(options,async req=>{
+ const a=actor(req);if(a.role!=='admin')deny();
+ const {action,data}=req.data||{};check(obj(data));const uid='ga-'+id(data.id),ref=db.doc(base+'/users/'+id(data.id)),dir=db.doc(base+'/directory/'+id(data.id));
+ const old=(await ref.get()).data(); if(action==='delete'){
+  check(old&&old.role==='user','Akun tidak ditemukan');await auth.deleteUser(uid).catch(e=>{if(e.code!=='auth/user-not-found')throw e});const batch=db.batch();batch.delete(ref);batch.delete(dir);await batch.commit();return {ok:true};
+ }
+ check(action==='save');const allowed=['id','name','dob','rank','jabatan','divisi','email','username','password','profilePic','signature','cvLink','cvMenuName','role'];
+ check(keys(data,allowed,['id','name','rank','jabatan','divisi','username'])); if(old&&old.role!=='user')deny();
+ for(const k of ['name','rank','jabatan','divisi','username'])check(str(data[k])&&data[k].trim());
+ for(const k of ['email','dob','cvMenuName'])check(data[k]==null||str(data[k]));
+ for(const k of ['signature','cvLink'])check(data[k]==null||url(data[k]));
+ check(media(data.profilePic,'directory')); const email=alias(data.username);
+ const p=data.password;check(p==null||p===''||(typeof p==='string'&&p.length>=6&&p.length<=128));
+ const existing=await auth.getUser(uid).catch(e=>{if(e.code==='auth/user-not-found')return null;throw e});
+ if(existing){if(existing.customClaims?.attendanceTenant!==tenant && (existing.customClaims?.attendanceTenant || existing.email!==email || old))deny();await auth.updateUser(uid,{email,...(p?{password:p}:{})});if(p)await auth.revokeRefreshTokens(uid);}
+ else {check(p,'Password diperlukan');await auth.createUser({uid,email,password:p});}
+ await auth.setCustomUserClaims(uid,{attendanceTenant:tenant,attendanceRole:'user',attendanceId:id(data.id)});
+ const profile={id:id(data.id),role:'user',name:data.name,rank:data.rank,jabatan:data.jabatan,divisi:data.divisi,username:data.username,email:data.email||'',dob:data.dob||'',profilePic:data.profilePic||null,signature:data.signature||'',cvLink:data.cvLink||'',cvMenuName:data.cvMenuName||''};
+ const {name,rank,jabatan,divisi,dob,profilePic}=profile;
+ const batch=db.batch();batch.set(ref,profile);batch.set(dir,{id:profile.id,name,rank,jabatan,divisi,dob,profilePic});await batch.commit();return {ok:true};
+});
+const coord=p=>obj(p)&&Number.isFinite(p.lat)&&Math.abs(p.lat)<=90&&Number.isFinite(p.lng)&&Math.abs(p.lng)<=180;
+const distance=(a,b)=>{const r=Math.PI/180,dlat=(b.lat-a.lat)*r,dlng=(b.lng-a.lng)*r;const h=Math.sin(dlat/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dlng/2)**2;return 6371000*2*Math.asin(Math.sqrt(Math.min(1,h)))};
+const reason=v=>str(v,2000)&&v.trim()&&!/^[-\s]+$/.test(v);
+function point(p,folder,out){const core=['time','lat','lng','photo','timestamp','isWithinRadius'], extra=['remarks','workPhoto','statusOut','statusReason','outsideReason','overtimeLabel'];check(keys(p,out?core.concat(extra):core,core)&&coord(p)&&str(p.time,40)&&Number.isFinite(p.timestamp)&&p.timestamp>0&&typeof p.isWithinRadius==='boolean'&&media(p.photo,folder));if(out){check(reason(p.remarks)&&media(p.workPhoto,folder));for(const k of ['statusOut','statusReason','outsideReason','overtimeLabel'])check(p[k]==null||str(p[k],2000));}}
+function log(d,docId){const fields=['id','userId','userName','userPosition','userDivision','userProfilePic','workType','dutyAs','statusIn','lateReason','outsideOfficeReason','checkIn','checkOut'];check(keys(d,fields,fields.filter(k=>k!=='userProfilePic'))&&id(d.id)===docId);const folder='logs/'+id(d.userId);for(const k of ['userName','userPosition','userDivision','workType','dutyAs','statusIn','lateReason','outsideOfficeReason'])check(str(d[k],2000));check(media(d.userProfilePic,'directory'));point(d.checkIn,folder,false);if(d.checkOut!==null){point(d.checkOut,folder,true);check(d.checkOut.timestamp>=d.checkIn.timestamp);}}
+function settings(d,k){if(k==='branding'){check(keys(d,['logo','shape'])&&typeof d.logo==='string'&&d.logo.length<=650000&&/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(d.logo)&&['rounded','circle','square','original'].includes(d.shape));}else if(k==='offices'){check(keys(d,['points'])&&Array.isArray(d.points)&&d.points.length<=30&&d.points.every(p=>keys(p,['name','lat','lng','radius'])&&coord(p)&&str(p.name,100)&&p.name.trim()&&Number.isInteger(p.radius)&&p.radius>=1&&p.radius<=100000));}else if(k==='worklists'){check(keys(d,['types','roles'],[])&&Object.keys(d).length>0&&Object.values(d).every(v=>Array.isArray(v)&&v.length<=100&&v.every(x=>str(x,150))));}else if(k==='config'){const s=d.schedule;check(keys(d,['schedule'])&&keys(s,['weekday','saturday','holiday']));for(const k of ['weekday','saturday'])check(keys(s[k],['in','out','ot'])&&Object.values(s[k]).every(x=>typeof x==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(x)));check(keys(s.holiday,['date','name'])&&str(s.holiday.date,10)&&str(s.holiday.name,150));}else deny();}
+exports.attendanceWrite=onCall(options,async req=>{
+ const a=actor(req),{path,data,remove,merge}=req.data||{};
+ if(typeof path!=='string'||!path.startsWith(base+'/'))deny();
+ const parts=path.slice(base.length+1).split('/');check(parts.length===2);const [c,k]=parts;id(k);const ref=db.doc(path);
+ if(remove){if(c==='logs'&&a.role==='admin'){await db.runTransaction(async tx=>{const old=(await tx.get(ref)).data();if(old){const ar=db.doc(base+'/active/'+id(old.userId));const active=await tx.get(ar);if(active.data()?.logId===k)tx.delete(ar);}tx.delete(ref);});return {ok:true}}if(c==='news'&&['admin','news_admin'].includes(a.role)){await ref.delete();return {ok:true}}deny();}
+ check(obj(data));let d={...data};
+ if(c==='settings'){if(a.role!=='admin')deny();settings(d,k);}
+ else if(c==='news'){if(!['admin','news_admin'].includes(a.role))deny();check(keys(d,['id','title','type','content','image','date'])&&id(d.id)===k&&str(d.title,250)&&str(d.type,100)&&str(d.content,20000)&&str(d.date,40)&&media(d.image,'news'));}
+ else if(c==='greetings'){if(a.role!=='user')deny();check(keys(d,['toId','fromName','timestamp']));const sender=(await db.doc(base+'/users/'+a.id).get()).data();check(sender&& (await db.doc(base+'/directory/'+id(d.toId)).get()).exists);d={toId:id(d.toId),fromName:(sender.rank?sender.rank+' ':'')+sender.name,timestamp:new Date().toISOString()};}
+ else if(c==='logs'){
+  log(d,k);if(a.role==='admin'){d.userId=id(d.userId);await db.runTransaction(async tx=>{const old=(await tx.get(ref)).data();check(!old||String(old.userId)===d.userId,'Pemilik log tidak boleh berubah');const ar=db.doc(base+'/active/'+d.userId),active=await tx.get(ar);if(d.checkOut===null){check(!active.exists||active.data().logId===k,'Karyawan memiliki sesi aktif');tx.set(ar,{logId:k});}else if(active.data()?.logId===k)tx.delete(ar);tx.set(ref,d);});return {ok:true}}if(a.role!=='user'||String(d.userId)!==a.id)deny();
+  await db.runTransaction(async tx=>{
+   const [old,office,profile,active]=await Promise.all([tx.get(ref),tx.get(db.doc(base+'/settings/offices')),tx.get(db.doc(base+'/users/'+a.id)),tx.get(db.doc(base+'/active/'+a.id))]);
+   const p=profile.data(),points=office.data()?.points;check(p&&Array.isArray(points)&&points.length>0,'Lokasi kantor belum diatur');
+   const prev=old.data(),now=Date.now(),stamp=prev?d.checkOut:d.checkIn;
+   check(stamp&&Math.abs(stamp.timestamp-now)<=300000,'Waktu perangkat tidak sesuai');
+   check(stamp.photo,'Foto absensi wajib');stamp.timestamp=now;stamp.time=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(now);
+   stamp.isWithinRadius=points.some(o=>distance(o,stamp)<=o.radius);
+   check(stamp.isWithinRadius||reason(prev?stamp.outsideReason:d.outsideOfficeReason),'Alasan di luar radius wajib');
+   if(prev){check(prev.checkOut===null&&active.data()?.logId===k&&String(prev.userId)===a.id,'Sesi tidak aktif');d={...prev,workType:d.workType,dutyAs:d.dutyAs,checkOut:stamp};tx.delete(db.doc(base+'/active/'+a.id));}
+   else {check(d.checkOut===null&&!active.exists,'Masih ada sesi aktif');d.userId=a.id;d.userName=(p.rank?p.rank+(['Capt','FO'].includes(p.rank)?'. ':' '):'')+p.name;d.userPosition=p.jabatan;d.userDivision=p.divisi;d.userProfilePic=p.profilePic||null;tx.set(db.doc(base+'/active/'+a.id),{logId:k});}
+   tx.set(ref,d);
+  });return {ok:true};
+ }else deny();
+ await ref.set(d,{merge:c==='settings'&&!!merge});return {ok:true};
+});
