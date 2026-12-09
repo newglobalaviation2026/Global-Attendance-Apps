@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Global Aviation | Attendance System</title>
     <meta name="theme-color" content="#0f172a">
+    <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="GA Attendance">
@@ -153,7 +154,7 @@
                 <button type="button" onclick="gaDemoLogin('admin')" class="w-full ga-gold-button rounded-2xl py-4 font-bold">Lihat Panel Admin</button>
                 <button type="button" onclick="gaDemoLogin('user')" class="w-full ga-outline-button rounded-2xl py-4 font-bold">Lihat Dashboard Karyawan</button>
             </div>
-            <p class="text-center text-[9px] text-slate-400 mt-8 font-medium italic">Powered by SkyOps Solution · V1.2.3</p>
+            <p class="text-center text-[9px] text-slate-400 mt-8 font-medium italic">Powered by SkyOps Solution · V1.2.4</p>
         </div>
     </div>
 
@@ -1058,6 +1059,17 @@
             <p id="success-msg" class="text-slate-400 text-sm mb-8 leading-relaxed">Submmit Berhasil</p>
             <button onclick="closeSuccessModal()" class="w-full py-4 gradient-bg text-white rounded-2xl font-bold">Mengerti</button>
         </div>
+    </div>
+
+    <div id="ga-install-modal" role="dialog" aria-modal="true" aria-labelledby="ga-install-title" class="hidden-element fixed inset-0 z-[600] flex items-center justify-center p-5 bg-slate-900/70 backdrop-blur-sm">
+        <section class="bg-white rounded-[2rem] p-6 max-w-sm w-full shadow-2xl text-center">
+            <img data-company-logo data-company-logo-frame src="./icon-192.png" alt="Global Aviation" class="w-24 h-24 mx-auto object-contain rounded-2xl mb-4">
+            <h2 id="ga-install-title" class="font-black text-slate-900 text-lg">Install GA Attendance</h2>
+            <p class="text-sm text-slate-500 mt-2">Akses absensi langsung dari layar utama perangkat, dengan tampilan aplikasi penuh.</p>
+            <p id="ga-install-help" class="text-xs text-slate-600 mt-4 bg-slate-50 rounded-xl p-3"></p>
+            <button type="button" id="ga-install-now" onclick="gaInstallNow()" class="ga-gold-button w-full py-3 rounded-xl font-bold text-sm mt-4">Install Aplikasi</button>
+            <button type="button" onclick="gaDismissInstall()" class="w-full py-3 text-xs text-slate-500 font-bold mt-2">Nanti saja</button>
+        </section>
     </div>
 
     <!-- FIREBASE INITIALIZATION MODULE -->
@@ -3790,16 +3802,49 @@
             if (currentUser && currentUser.cvLink) openWebView(currentUser.cvLink, currentUser.cvMenuName || 'PERSONAL DATA');
         }
 
-        window.addEventListener('beforeinstallprompt', (e) => {
-            e.preventDefault(); deferredPrompt = e;
-            const btn = document.getElementById('pwa-install-btn');
-            if (btn) {
-                btn.classList.remove('hidden-element');
-                btn.onclick = async () => {
-                    if (deferredPrompt) { deferredPrompt.prompt(); const { outcome } = await deferredPrompt.userChoice; deferredPrompt = null; btn.classList.add('hidden-element'); }
-                };
-            }
+        const gaStandalone=()=>window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone===true || document.referrer.startsWith('android-app://');
+        const gaIOS=()=>/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+        let gaInstallDismissed=false, gaInstallConfirmed=false,gaInstallReady=false;
+        function gaKnownInstalled(){
+            if(gaStandalone()||gaInstallConfirmed)return true;
+            try{return localStorage.getItem('ga-attendance-installed-v1')==='yes';}catch{return false;}
+        }
+        function gaInstallInstructions(){
+            return gaIOS()?'Buka di Safari → Bagikan → Tambahkan ke Layar Utama → aktifkan Buka sebagai App Web (jika tersedia).':'Buka menu browser (⋮) lalu pilih Install aplikasi. Jika hanya tersedia Tambahkan ke layar utama, buka kembali melalui Chrome atau Edge terbaru.';
+        }
+        function gaUpdateInstall(){
+            const modal=document.getElementById('ga-install-modal'),btn=document.getElementById('pwa-install-btn'),action=document.getElementById('ga-install-now'),help=document.getElementById('ga-install-help');
+            if(gaKnownInstalled()||window.GA_DEMO){modal.classList.add('hidden-element');btn?.classList.add('hidden-element');return;}
+            if(btn){btn.classList.remove('hidden-element');btn.onclick=()=>{gaInstallDismissed=false;gaShowInstall();};}
+            action.textContent=deferredPrompt?'Install Aplikasi':'Cara Install';
+            help.textContent=deferredPrompt?'Klik Install Aplikasi dan konfirmasi pada dialog perangkat.':gaInstallInstructions();
+        }
+        function gaShowInstall(){
+            gaUpdateInstall();
+            if(!gaKnownInstalled()&&!gaInstallDismissed&&!window.GA_DEMO)document.getElementById('ga-install-modal').classList.remove('hidden-element');
+        }
+        window.gaDismissInstall=()=>{gaInstallDismissed=true;document.getElementById('ga-install-modal').classList.add('hidden-element');};
+        window.gaInstallNow=async()=>{
+            if(!deferredPrompt){document.getElementById('ga-install-help').textContent=gaInstallInstructions();return;}
+            const prompt=deferredPrompt;deferredPrompt=null;
+            try{await prompt.prompt();const result=await prompt.userChoice;if(result.outcome==='accepted'){gaInstallConfirmed=true;try{localStorage.setItem('ga-attendance-installed-v1','yes');}catch{}}}
+            catch(err){console.warn('PWA install:',err);}
+            finally{gaDismissInstall();gaUpdateInstall();}
+        };
+        window.addEventListener('beforeinstallprompt',e=>{
+            e.preventDefault();deferredPrompt=e;
+            // Native browser eligibility is more reliable than old install markers.
+            gaInstallConfirmed=false;try{localStorage.removeItem('ga-attendance-installed-v1');}catch{}
+            if(gaInstallReady)gaShowInstall();
         });
+        window.addEventListener('appinstalled',()=>{
+            gaInstallConfirmed=true;deferredPrompt=null;try{localStorage.setItem('ga-attendance-installed-v1','yes');}catch{}
+            gaDismissInstall();gaUpdateInstall();
+        });
+        async function gaRegisterPWA(){
+            if(window.GA_DEMO||!('serviceWorker' in navigator)||!window.isSecureContext)return;
+            try{await navigator.serviceWorker.register('./sw.js',{scope:'./'});}catch(err){console.warn('PWA service worker:',err);}
+        }
 
         // JEBAKAN TOMBOL BACK (MOBILE)
         let exitTrapActive = true;
@@ -3869,10 +3914,14 @@
                 const [icon192,icon512]=await Promise.all([gaMakeIcon(brand,192),gaMakeIcon(brand,512)]);
                 if(epoch!==gaPWAEpoch)return;
                 document.querySelectorAll('link[rel="icon"],link[rel="shortcut icon"],link[rel="apple-touch-icon"]').forEach(link=>{link.href=icon192;});
-                const manifest={name:'Global Aviation Attendance System',short_name:'GA Attendance',start_url:location.href.split('#')[0],display:'standalone',background_color:'#14161a',theme_color:'#14161a',icons:[{src:icon192,sizes:'192x192',type:'image/png',purpose:'any'},{src:icon512,sizes:'512x512',type:'image/png',purpose:'any'}]};
-                const url=URL.createObjectURL(new Blob([JSON.stringify(manifest)],{type:'application/manifest+json'}));
-                const link=document.getElementById('pwa-manifest');if(link)link.href=url;
-                if(gaManifestURL)URL.revokeObjectURL(gaManifestURL);gaManifestURL=url;
+                // Keep a stable HTTP manifest / start URL. Only the public branding icons are cached.
+                if(!window.GA_DEMO && 'caches' in window){
+                    const cache=await caches.open('ga-public-brand-icons-v1');
+                    const [small,large]=await Promise.all([fetch(icon192).then(r=>r.blob()),fetch(icon512).then(r=>r.blob())]);
+                    if(epoch!==gaPWAEpoch)return;
+                    await Promise.all([[192,small],[512,large]].map(([size,blob])=>cache.put(new URL('./icon-'+size+'.png',location.href),new Response(blob,{headers:{'Content-Type':'image/png','Cache-Control':'no-cache'}}))));
+                }
+                gaManifestURL='static';
             }catch(err){console.warn('Ikon PWA:',err);}
         }
         function gaApplyBrand(brand){
@@ -4033,6 +4082,9 @@
         document.addEventListener('DOMContentLoaded', () => {
             try { updateClock(); } catch(e) { console.warn(e); }
             gaInitCompany();
+            gaRegisterPWA();
+            gaInstallReady=true;gaUpdateInstall();
+            if(!gaKnownInstalled())setTimeout(()=>gaShowInstall(),1200);
             initRealtimeSync();
             if(window.GA_DEMO){
                 document.getElementById('ga-login-form').classList.add('hidden-element');
