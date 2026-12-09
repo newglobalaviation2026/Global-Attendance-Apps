@@ -9,7 +9,7 @@ const options={region:'asia-southeast2',maxInstances:10};
 const fail=(msg='Data tidak valid')=>{throw new HttpsError('invalid-argument',msg)};
 const check=(v,msg)=>{if(!v)fail(msg)};
 const deny=()=>{throw new HttpsError('permission-denied','Akses ditolak')};
-function actor(req){const t=req.auth?.token;if(t?.attendanceTenant!==tenant||!['admin','user','news_admin'].includes(t.attendanceRole)||!t.attendanceId)deny();return {role:t.attendanceRole,id:String(t.attendanceId),uid:req.auth.uid}}
+function actor(req){const t=req.auth?.token;if(t?.attendanceTenant!==tenant||!['admin','user','news_admin'].includes(t.attendanceRole)||!t.attendanceId)deny();return {role:t.attendanceRole,id:String(t.attendanceId),uid:req.auth.uid,superAdmin:t.attendanceRole==='admin'&&t.attendanceSuperAdmin===true&&t.email==='u-737570657261646d696e@attendance.global-aviation.invalid'}}
 const id=v=>{const s=String(v);check(/^[a-zA-Z0-9._-]{1,100}$/.test(s)&&s!=='.'&&s!=='..');return s};
 const str=(v,n=200)=>typeof v==='string'&&v.length<=n&&!/[<>"'&]/.test(v);
 const url=v=>v===''||(str(v,2000)&&/^https:\/\//i.test(v));
@@ -28,10 +28,10 @@ exports.attendanceAccount=onCall(options,async req=>{
  for(const k of ['name','rank','jabatan','divisi','username'])check(str(data[k])&&data[k].trim());
  for(const k of ['email','dob','cvMenuName'])check(data[k]==null||str(data[k]));
  for(const k of ['signature','cvLink'])check(data[k]==null||url(data[k]));
- check(media(data.profilePic,'directory')); const email=alias(data.username);
+ check(media(data.profilePic,'directory')); const email=alias(data.username);check(email!=='u-737570657261646d696e@attendance.global-aviation.invalid','Username superadmin khusus pemilik aplikasi');
  const p=data.password;check(p==null||p===''||(typeof p==='string'&&p.length>=6&&p.length<=128));
  const existing=await auth.getUser(uid).catch(e=>{if(e.code==='auth/user-not-found')return null;throw e});
- if(existing){if(existing.customClaims?.attendanceTenant!==tenant && (existing.customClaims?.attendanceTenant || existing.email!==email || old))deny();await auth.updateUser(uid,{email,...(p?{password:p}:{})});if(p)await auth.revokeRefreshTokens(uid);}
+ if(existing){if(existing.customClaims?.attendanceSuperAdmin===true)deny();if(existing.customClaims?.attendanceTenant!==tenant && (existing.customClaims?.attendanceTenant || existing.email!==email || old))deny();await auth.updateUser(uid,{email,...(p?{password:p}:{})});if(p)await auth.revokeRefreshTokens(uid);}
  else {check(p,'Password diperlukan');await auth.createUser({uid,email,password:p});}
  await auth.setCustomUserClaims(uid,{attendanceTenant:tenant,attendanceRole:'user',attendanceId:id(data.id)});
  const profile={id:id(data.id),role:'user',name:data.name,rank:data.rank,jabatan:data.jabatan,divisi:data.divisi,username:data.username,email:data.email||'',dob:data.dob||'',profilePic:data.profilePic||null,signature:data.signature||'',cvLink:data.cvLink||'',cvMenuName:data.cvMenuName||''};
@@ -50,8 +50,8 @@ exports.attendanceWrite=onCall(options,async req=>{
  const parts=path.slice(base.length+1).split('/');check(parts.length===2);const [c,k]=parts;id(k);const ref=db.doc(path);
  if(remove){if(c==='logs'&&a.role==='admin'){await db.runTransaction(async tx=>{const old=(await tx.get(ref)).data();if(old){const ar=db.doc(base+'/active/'+id(old.userId));const active=await tx.get(ar);if(active.data()?.logId===k)tx.delete(ar);}tx.delete(ref);});return {ok:true}}if(c==='news'&&['admin','news_admin'].includes(a.role)){await ref.delete();return {ok:true}}deny();}
  check(obj(data));let d={...data};
- if(c==='settings'){if(a.role!=='admin')deny();settings(d,k);}
- else if(c==='reportSettings'){if(a.role!=='admin'||k!=='hrd')deny();check(keys(d,['name','position','signature'])&&str(d.name,150)&&d.name.trim()&&str(d.position,150)&&d.position.trim()&&typeof d.signature==='string'&&d.signature.length<=500000&&(d.signature===''||/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(d.signature)));}
+ if(c==='settings'){if(a.role!=='admin'||(['branding','offices','leave'].includes(k)&&!a.superAdmin))deny();settings(d,k);}
+ else if(c==='reportSettings'){if(!a.superAdmin||k!=='hrd')deny();check(keys(d,['name','position','signature'])&&str(d.name,150)&&d.name.trim()&&str(d.position,150)&&d.position.trim()&&typeof d.signature==='string'&&d.signature.length<=500000&&(d.signature===''||/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(d.signature)));}
  else if(c==='news'){if(!['admin','news_admin'].includes(a.role))deny();check(keys(d,['id','title','type','content','image','date'])&&id(d.id)===k&&str(d.title,250)&&str(d.type,100)&&str(d.content,20000)&&str(d.date,40)&&media(d.image,'news'));}
  else if(c==='greetings'){if(a.role!=='user')deny();check(keys(d,['toId','fromName','timestamp']));const sender=(await db.doc(base+'/users/'+a.id).get()).data();check(sender&& (await db.doc(base+'/directory/'+id(d.toId)).get()).exists);d={toId:id(d.toId),fromName:(sender.rank?sender.rank+' ':'')+sender.name,timestamp:new Date().toISOString()};}
  else if(c==='logs'){

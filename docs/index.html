@@ -154,7 +154,7 @@
                 <button type="button" onclick="gaDemoLogin('admin')" class="w-full ga-gold-button rounded-2xl py-4 font-bold">Lihat Panel Admin</button>
                 <button type="button" onclick="gaDemoLogin('user')" class="w-full ga-outline-button rounded-2xl py-4 font-bold">Lihat Dashboard Karyawan</button>
             </div>
-            <p class="text-center text-[9px] text-slate-400 mt-8 font-medium italic">Powered by SkyOps Solution · V1.2.5</p>
+            <p class="text-center text-[9px] text-slate-400 mt-8 font-medium italic">Powered by SkyOps Solution · V1.2.6</p>
         </div>
     </div>
 
@@ -199,7 +199,7 @@
                 <button onclick="setAdminTab('links')" id="admin-tab-links" class="admin-tab whitespace-nowrap px-4 py-2 rounded-xl text-[10px] font-bold bg-white text-slate-500">LINK PERSONAL</button>
                 <button onclick="setAdminTab('worklists')" id="admin-tab-worklists" class="admin-tab whitespace-nowrap px-4 py-2 rounded-xl text-[10px] font-bold bg-white text-slate-500">LIST TUGAS</button>
                 <button onclick="setAdminTab('config')" id="admin-tab-config" class="admin-tab whitespace-nowrap px-4 py-2 rounded-xl text-[10px] font-bold bg-white text-slate-500">ATURAN WAKTU</button>
-                <button onclick="setAdminTab('company')" id="admin-tab-company" class="admin-tab whitespace-nowrap px-4 py-2 rounded-xl text-[10px] font-bold bg-white text-slate-500"><i class="fas fa-building mr-1"></i> PERUSAHAAN</button>
+                <button onclick="setAdminTab('company')" id="admin-tab-company" class="admin-tab whitespace-nowrap px-4 py-2 rounded-xl text-[10px] font-bold bg-white text-slate-500"><i class="fas fa-lock mr-1"></i> SUPER ADMIN</button>
                 <button onclick="setAdminTab('backup')" id="admin-tab-backup" class="admin-tab whitespace-nowrap px-4 py-2 rounded-xl text-[10px] font-bold bg-white text-slate-500">BACKUP DATA</button>
             </div>
 
@@ -407,7 +407,7 @@
                 <div class="rounded-[2rem] gradient-bg p-5 text-white shadow-lg">
                     <div class="flex items-center gap-3">
                         <i class="fas fa-building text-xl" style="color:#e8c47c"></i>
-                        <div><h3 class="text-base font-black">Pengaturan Perusahaan</h3><p class="text-xs opacity-75 mt-1">Identitas visual & lokasi absensi</p></div>
+                        <div><h3 class="text-base font-black">Super Admin</h3><p class="text-xs opacity-75 mt-1">Pengaturan eksklusif pemilik aplikasi</p></div>
                     </div>
                     <p id="ga-company-mode" class="text-[10px] mt-3 opacity-80"></p>
                 </div>
@@ -1183,7 +1183,7 @@
         m.set(r.id,updated);notify();
     };
     window.fbDeleteDoc=async r=>{collections[r.col]?.delete(r.id);notify();};
-    window.fbLogin=async(username,password)=>{if(password!=="preview-only"||!["demo-admin","demo-user"].includes(username))throw Error("Gunakan tombol preview");window.fbAuth.currentUser={uid:username};return {attendanceRole:username==="demo-admin"?"admin":"user",attendanceId:username==="demo-admin"?"demo-admin":demo.id};};
+    window.fbLogin=async(username,password)=>{if(password!=="preview-only"||!["demo-admin","demo-user"].includes(username))throw Error("Gunakan tombol preview");window.fbAuth.currentUser={uid:username};return {attendanceRole:username==="demo-admin"?"admin":"user",attendanceId:username==="demo-admin"?"demo-admin":demo.id,attendanceSuperAdmin:username==="demo-admin",email:username==="demo-admin"?'u-737570657261646d696e@attendance.global-aviation.invalid':''};};
     window.fbLogout=async()=>{window.fbAuth.currentUser=null;};
     window.fbChangePassword=async()=>{throw Error("Perubahan password belum tersedia di mode preview");};
     window.fbUpload=async v=>v??null;
@@ -1449,7 +1449,7 @@
                 if(!snapshot.metadata?.fromCache){
                     window.GA_CONFIG.leaveUrl=gaNormalizeLeave(leaveDoc?.data()?.url)||'';
                     gaLeaveReady=true;
-                    if(currentUser?.role==='admin' && !gaLeaveBusy && !gaLeaveDirty)gaRenderLeave();
+                    if(gaIsSuperAdmin() && !gaLeaveBusy && !gaLeaveDirty)gaRenderLeave();
                 }
                 const officeDoc=snapshot.docs.find(d=>d.id==='offices');
                 if(!snapshot.metadata?.fromCache){
@@ -1470,7 +1470,7 @@
                         if (adminTab === 'worklists') renderAdminWorkLists();
                     }
                 });
-                if(firstCompanyLoad && gaCompanySettingsReady && adminTab==='company')renderCompanySettings();
+                if(gaIsSuperAdmin() && firstCompanyLoad && gaCompanySettingsReady && adminTab==='company')renderCompanySettings();
                 hideMiniSync();
             }, {includeMetadataChanges:true}, () => {gaOfficeReady=false;gaLeaveReady=false;window.GA_CONFIG.leaveUrl="";gaRenderLeave();hideMiniSync();});
         }
@@ -1516,7 +1516,7 @@
                     const snap=await bounded(window.fbGetDoc(window.fbDoc(window.fbDb,...base,'users',String(claims.attendanceId))),20000);
                     if(!snap.exists()) throw Error('Profil tidak ditemukan');
                     currentUser={...snap.data(),role:'user'};
-                } else currentUser={id:claims.attendanceId,role,name:role==='admin'?'Administrator':'Admin Berita & Info'};
+                } else {const superAdmin=role==='admin'&&claims.attendanceSuperAdmin===true&&claims.email==='u-737570657261646d696e@attendance.global-aviation.invalid';currentUser={id:claims.attendanceId,role,superAdmin,username:superAdmin?'superadmin':role==='admin'?'admin':'news',name:superAdmin?'Super Admin':role==='admin'?'Administrator':'Admin Berita & Info'};}
                 const col=window.fbCollection(window.fbDb,...base,role==='admin'?'users':'directory');
                 if(role!=='news_admin') trackPostListener(col,snap=>{users=snap.docs.map(d=>d.data()); if(currentUser?.role==='user'){users=users.filter(u=>u.id!=currentUser.id); users.push(currentUser);} if(currentUser){updateUI();checkBirthdays();if(role==='admin'){renderUserList();updateAdminUserDatalist();}}});
                 initPostLoginSync(); showView(role==='user'?'user':'admin');
@@ -1929,7 +1929,7 @@
         };
 
         window.setAdminTab = function(tab) {
-            if(tab==='company' && currentUser?.role!=='admin') return;
+            if(tab==='company' && !gaIsSuperAdmin()){showCustomAlert('Menu ini hanya dapat diakses oleh Super Admin.');return;}
             const previousTab = adminTab;
             adminTab = tab;
             if (tab === 'all-logs' && previousTab !== tab) {
@@ -3971,6 +3971,7 @@
             try{const result=await gaMakeIcon(brand,192);if(epoch===gaPreviewEpoch)document.getElementById('ga-preview-pwa').src=result;}catch(error){console.warn(error);}
         }
         function gaStatus(id,message,err=false){const e=document.getElementById(id);if(e){e.textContent=message;e.style.color=err?'#b91c1c':'#74601d';}}
+        function gaIsSuperAdmin(){return currentUser?.role==='admin'&&currentUser.superAdmin===true;}
         const gaHRDRef=()=>window.fbDoc(window.fbDb,'artifacts',window.fbAppId,'public','data','reportSettings','hrd');
         const gaHRDDefault=()=>({name:'',position:'HRD / Penanggung Jawab',signature:''});
         let gaHRDDraft=gaHRDDefault(),gaHRDReady=false,gaHRDBusy=false,gaHRDEpoch=0;
@@ -3987,20 +3988,20 @@
             return snap.exists()?{...gaHRDDefault(),...snap.data()}:gaHRDDefault();
         }
         async function gaLoadHRD(){
-            if(currentUser?.role!=='admin'||gaHRDBusy)return;
+            if(!gaIsSuperAdmin()||gaHRDBusy)return;
             const epoch=++gaHRDEpoch;gaHRDReady=false;document.getElementById('ga-hrd-save').disabled=true;
             gaHRDStatus('Memuat pengaturan...');
             try{
                 const d=await gaReadHRD();
-                if(epoch!==gaHRDEpoch||currentUser?.role!=='admin')return;
+                if(epoch!==gaHRDEpoch||!gaIsSuperAdmin())return;
                 gaHRDDraft=d;document.getElementById('ga-hrd-name').value=d.name;document.getElementById('ga-hrd-position').value=d.position;
                 document.getElementById('ga-hrd-file').value='';gaRenderHRDSignature();gaHRDReady=true;gaHRDStatus('Pengaturan siap.');
             }catch(err){if(epoch===gaHRDEpoch)gaHRDStatus('Pengaturan belum dapat dimuat. Periksa deployment Firebase atau koneksi.',true);}
             finally{if(epoch===gaHRDEpoch)document.getElementById('ga-hrd-save').disabled=!gaHRDReady;}
         }
-        window.gaRemoveHRDSignature=()=>{if(!gaHRDReady||gaHRDBusy)return;gaHRDDraft.signature='';document.getElementById('ga-hrd-file').value='';gaRenderHRDSignature();gaHRDStatus('Klik Simpan untuk menghapus tanda tangan.');};
+        window.gaRemoveHRDSignature=()=>{if(!gaIsSuperAdmin()||!gaHRDReady||gaHRDBusy)return;gaHRDDraft.signature='';document.getElementById('ga-hrd-file').value='';gaRenderHRDSignature();gaHRDStatus('Klik Simpan untuk menghapus tanda tangan.');};
         window.gaUploadHRD=async event=>{
-            const file=event.target.files[0];if(!file||!gaHRDReady||gaHRDBusy)return;
+            const file=event.target.files[0];if(!gaIsSuperAdmin()||!file||!gaHRDReady||gaHRDBusy)return;
             if(!['image/png','image/jpeg','image/webp'].includes(file.type)||!file.size||file.size>5*1024*1024){event.target.value='';gaHRDStatus('Pilih PNG, JPG, WEBP maksimal 5 MB.',true);return;}
             const epoch=gaHRDEpoch,url=URL.createObjectURL(file);gaHRDBusy=true;document.getElementById('ga-hrd-save').disabled=true;
             try{
@@ -4012,13 +4013,13 @@
                     if(encoded.length<=500000)break;
                 }
                 if(encoded.length>500000)throw Error('Gambar terlalu besar.');
-                if(epoch!==gaHRDEpoch||currentUser?.role!=='admin')return;
+                if(epoch!==gaHRDEpoch||!gaIsSuperAdmin())return;
                 gaHRDDraft.signature=encoded;gaRenderHRDSignature();gaHRDStatus('Tanda tangan siap disimpan.');
             }catch(err){gaHRDStatus(err.message||'Upload gagal.',true);}
             finally{URL.revokeObjectURL(url);gaHRDBusy=false;document.getElementById('ga-hrd-save').disabled=!gaHRDReady;}
         };
         window.gaSaveHRD=async()=>{
-            if(currentUser?.role!=='admin'||!gaHRDReady||gaHRDBusy)return;
+            if(!gaIsSuperAdmin()||!gaHRDReady||gaHRDBusy)return;
             const data={name:document.getElementById('ga-hrd-name').value.trim(),position:document.getElementById('ga-hrd-position').value.trim(),signature:gaHRDDraft.signature};
             if(!data.name||!data.position||/[<>"'&]/.test(data.name+data.position)){gaHRDStatus('Isi nama dan jabatan yang valid.',true);return;}
             gaHRDBusy=true;document.getElementById('ga-hrd-save').disabled=true;
@@ -4036,11 +4037,11 @@
             const input=document.getElementById('ga-leave-url'),button=document.getElementById('ga-leave-save');
             if(!gaLeaveDirty)input.value=window.GA_CONFIG.leaveUrl;
             input.oninput=()=>{gaLeaveDirty=true;};
-            button.disabled=!gaLeaveReady||gaLeaveBusy||currentUser?.role!=='admin';
+            button.disabled=!gaLeaveReady||gaLeaveBusy||!gaIsSuperAdmin();
             if(!gaLeaveBusy&&!gaLeaveDirty)gaStatus('ga-leave-status',gaLeaveReady?(window.GA_CONFIG.leaveUrl?'Link cuti aktif.':'Belum ada link cuti.'):'Menunggu sinkronisasi...');
         }
         window.gaSaveLeave=async()=>{
-            if(currentUser?.role!=='admin'||!gaLeaveReady||gaLeaveBusy)return;
+            if(!gaIsSuperAdmin()||!gaLeaveReady||gaLeaveBusy)return;
             const input=document.getElementById('ga-leave-url'),url=gaNormalizeLeave(input.value);
             if(url===null){gaStatus('ga-leave-status','Masukkan URL HTTPS yang valid.',true);return;}
             gaLeaveBusy=true;gaRenderLeave();gaStatus('ga-leave-status','Menyimpan...');
@@ -4052,7 +4053,7 @@
             finally{gaLeaveBusy=false;document.getElementById('ga-leave-save').disabled=!gaLeaveReady;}
         };
         function renderCompanySettings(){
-            if(currentUser?.role!=='admin')return;
+            if(!gaIsSuperAdmin())return;
             gaBrandDraft={...gaBrand};document.getElementById('ga-logo-shape').value=gaBrand.shape;
             document.getElementById('ga-logo-file').value='';gaRefreshLogoPreview();
             const list=document.getElementById('ga-office-list');list.replaceChildren();
@@ -4063,10 +4064,10 @@
             document.getElementById('ga-save-logo').disabled=!gaCompanySettingsReady;document.getElementById('ga-save-offices').disabled=!gaCompanySettingsReady;
             document.getElementById('ga-company-mode').textContent=!gaCompanySettingsReady?'Menunggu sinkronisasi pengaturan dari server...':window.GA_DEMO?'Preview: pengaturan tersimpan di browser ini.':'Perubahan disimpan ke Firebase perusahaan.';
         }
-        window.gaChangeShape=shape=>{if(currentUser?.role==='admin'&&gaShapes.includes(shape)){gaBrandDraft.shape=shape;gaRefreshLogoPreview();}};
-        window.gaResetLogo=()=>{if(currentUser?.role!=='admin')return;gaBrandDraft={logo:gaDefaultLogo,shape:'rounded'};document.getElementById('ga-logo-shape').value='rounded';document.getElementById('ga-logo-file').value='';gaRefreshLogoPreview();gaStatus('ga-logo-status','Logo bawaan dipilih. Klik Simpan Logo.');};
+        window.gaChangeShape=shape=>{if(gaIsSuperAdmin()&&gaShapes.includes(shape)){gaBrandDraft.shape=shape;gaRefreshLogoPreview();}};
+        window.gaResetLogo=()=>{if(!gaIsSuperAdmin())return;gaBrandDraft={logo:gaDefaultLogo,shape:'rounded'};document.getElementById('ga-logo-shape').value='rounded';document.getElementById('ga-logo-file').value='';gaRefreshLogoPreview();gaStatus('ga-logo-status','Logo bawaan dipilih. Klik Simpan Logo.');};
         window.gaUploadLogo=async event=>{
-            if(currentUser?.role!=='admin')return;const file=event.target.files[0];if(!file)return;
+            if(!gaIsSuperAdmin())return;const file=event.target.files[0];if(!file)return;
             if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>15*1024*1024){gaStatus('ga-logo-status','Pilih PNG, JPG atau WEBP maksimal 15 MB.',true);event.target.value='';return;}
             const url=URL.createObjectURL(file);gaLogoIsBusy=true;document.getElementById('ga-save-logo').disabled=true;
             try{
@@ -4081,7 +4082,7 @@
             finally{URL.revokeObjectURL(url);gaLogoIsBusy=false;document.getElementById('ga-save-logo').disabled=!gaCompanySettingsReady;}
         };
         window.gaSaveLogo=async()=>{
-            if(currentUser?.role!=='admin'||!gaCompanySettingsReady||gaLogoIsBusy||!gaValidBrand(gaBrandDraft))return;
+            if(!gaIsSuperAdmin()||!gaCompanySettingsReady||gaLogoIsBusy||!gaValidBrand(gaBrandDraft))return;
             const btn=document.getElementById('ga-save-logo');gaLogoIsBusy=true;btn.disabled=true;gaStatus('ga-logo-status','Menyimpan logo...');
             const data={...gaBrandDraft};
             try{
@@ -4092,7 +4093,7 @@
             finally{gaLogoIsBusy=false;btn.disabled=false;}
         };
         window.gaAddOffice=(point={name:'',lat:'',lng:'',radius:100})=>{
-            if(currentUser?.role!=='admin')return;
+            if(!gaIsSuperAdmin())return;
             const list=document.getElementById('ga-office-list');
             if(list.children.length>=30){gaStatus('ga-office-status','Maksimal 30 lokasi.',true);return;}
             const row=document.createElement('div');row.className='ga-office-item';
@@ -4103,7 +4104,7 @@
             list.appendChild(row);
         };
         window.gaSaveOffices=async()=>{
-            if(currentUser?.role!=='admin'||!gaCompanySettingsReady||gaOfficeIsBusy)return;
+            if(!gaIsSuperAdmin()||!gaCompanySettingsReady||gaOfficeIsBusy)return;
             const raw=[...document.querySelectorAll('#ga-office-list .ga-office-item')].map(row=>({name:row.querySelector('.ga-name').value.trim(),lat:row.querySelector('.ga-lat').value,lng:row.querySelector('.ga-lng').value,radius:row.querySelector('.ga-radius').value}));
             if(raw.some(p=>!p.name)){gaStatus('ga-office-status','Nama setiap lokasi wajib diisi.',true);return;}
             const points=gaNormalizeOffices(raw);
