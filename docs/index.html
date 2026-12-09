@@ -27,7 +27,7 @@
     };
     window.GA_DEMO = window.GA_CONFIG.demoMode === true;
     function openGALeave() {
-        if (window.GA_CONFIG.leaveUrl && !window.GA_DEMO) openWebView(window.GA_CONFIG.leaveUrl, "MENU CUTI");
+        if (window.GA_CONFIG.leaveUrl && !window.GA_DEMO) window.open(window.GA_CONFIG.leaveUrl, "_blank", "noopener,noreferrer");
         else showCustomAlert("Menu cuti Global Aviation belum dihubungkan.");
     }
 </script>
@@ -154,7 +154,7 @@
                 <button type="button" onclick="gaDemoLogin('admin')" class="w-full ga-gold-button rounded-2xl py-4 font-bold">Lihat Panel Admin</button>
                 <button type="button" onclick="gaDemoLogin('user')" class="w-full ga-outline-button rounded-2xl py-4 font-bold">Lihat Dashboard Karyawan</button>
             </div>
-            <p class="text-center text-[9px] text-slate-400 mt-8 font-medium italic">Powered by SkyOps Solution · V1.2.4</p>
+            <p class="text-center text-[9px] text-slate-400 mt-8 font-medium italic">Powered by SkyOps Solution · V1.2.5</p>
         </div>
     </div>
 
@@ -444,6 +444,15 @@
                     <button type="button" onclick="gaRemoveHRDSignature()" class="mt-2 text-xs text-red-600 font-bold">Hapus tanda tangan</button>
                     <button type="button" id="ga-hrd-save" onclick="gaSaveHRD()" class="ga-gold-button w-full py-3 rounded-xl font-bold text-xs mt-3" disabled>Simpan Penanggung Jawab</button>
                     <p id="ga-hrd-status" class="ga-status" role="status"></p>
+                </section>
+                <section class="ga-settings-card">
+                    <h3><i class="fas fa-calendar-check"></i> Integrasi Aplikasi Cuti</h3>
+                    <p class="ga-help">Link ini berlaku untuk seluruh karyawan. Tombol Cuti membuka aplikasi pada tab baru.</p>
+                    <label class="ga-field-label" for="ga-leave-url">URL aplikasi cuti (HTTPS)</label>
+                    <input id="ga-leave-url" type="url" class="ga-input" maxlength="2048" placeholder="https://..." autocomplete="off">
+                    <button type="button" id="ga-leave-save" onclick="gaSaveLeave()" class="ga-gold-button w-full py-3 rounded-xl font-bold text-xs mt-3" disabled>Simpan Link Cuti</button>
+                    <p id="ga-leave-status" class="ga-status" role="status">Menunggu sinkronisasi...</p>
+                    <p class="ga-help">Kosongkan URL dan simpan untuk menonaktifkan link.</p>
                 </section>
                 <section class="ga-settings-card">
                     <h3><i class="fas fa-map-marker-alt"></i> GPS & Radius Kantor</h3>
@@ -1143,7 +1152,7 @@
     const clone=v=>JSON.parse(JSON.stringify(v));
     const collections={users:new Map(),directory:new Map(),logs:new Map(),settings:new Map(),news:new Map(),greetings:new Map()};
     const companyKey="ga-attendance-preview-company-v1";
-    try {const saved=JSON.parse(localStorage.getItem(companyKey)||"{}");for(const id of ["branding","offices"])if(saved[id])collections.settings.set(id,saved[id]);} catch(e){console.warn("Preview settings:",e);}
+    try {const saved=JSON.parse(localStorage.getItem(companyKey)||"{}");for(const id of ["branding","offices","leave"])if(saved[id])collections.settings.set(id,saved[id]);} catch(e){console.warn("Preview settings:",e);}
     const demo={id:1001,name:"Karyawan Demo",rank:"Staff",jabatan:"Flight Operations",divisi:"Operation",username:"demo-user",email:"",dob:"",profilePic:null,signature:"",role:"user"};
     const other={...demo,id:1002,name:"Engineer Demo",rank:"Engineer",jabatan:"Aircraft Maintenance",divisi:"Maintenance",username:"demo-engineer"};
     for(const u of [demo,other]){collections.users.set(String(u.id),u);collections.directory.set(String(u.id),u);}
@@ -1166,9 +1175,9 @@
     window.fbSetDoc=async(r,v,opt)=>{
         const m=collections[r.col];if(!m)throw Error("Koleksi preview tidak ditemukan");
         const updated=clone(opt?.merge?{...m.get(r.id),...v}:v);
-        if(r.col==="settings"&&["branding","offices"].includes(r.id)){
+        if(r.col==="settings"&&["branding","offices","leave"].includes(r.id)){
             if(window.fbAuth.currentUser?.uid!=="demo-admin")throw Error("Hanya Admin");
-            const records={};for(const id of ["branding","offices"]){const val=id===r.id?updated:m.get(id);if(val)records[id]=val;}
+            const records={};for(const id of ["branding","offices","leave"]){const val=id===r.id?updated:m.get(id);if(val)records[id]=val;}
             try{localStorage.setItem(companyKey,JSON.stringify(records));}catch(err){throw Error("Penyimpanan pengaturan browser tidak tersedia. Buka di Chrome/Edge biasa.");}
         }
         m.set(r.id,updated);notify();
@@ -1436,6 +1445,12 @@
             const settingsCol = window.fbCollection(db, 'artifacts', appId, 'public', 'data', 'settings');
             trackPostListener(settingsCol, (snapshot) => {
                 const firstCompanyLoad=!gaCompanySettingsReady;
+                const leaveDoc=snapshot.docs.find(d=>d.id==='leave');
+                if(!snapshot.metadata?.fromCache){
+                    window.GA_CONFIG.leaveUrl=gaNormalizeLeave(leaveDoc?.data()?.url)||'';
+                    gaLeaveReady=true;
+                    if(currentUser?.role==='admin' && !gaLeaveBusy && !gaLeaveDirty)gaRenderLeave();
+                }
                 const officeDoc=snapshot.docs.find(d=>d.id==='offices');
                 if(!snapshot.metadata?.fromCache){
                     const next=officeDoc?gaNormalizeOffices(officeDoc.data().points):gaNormalizeOffices(window.GA_CONFIG.officePoints);
@@ -1457,7 +1472,7 @@
                 });
                 if(firstCompanyLoad && gaCompanySettingsReady && adminTab==='company')renderCompanySettings();
                 hideMiniSync();
-            }, {includeMetadataChanges:true}, () => {gaOfficeReady=false;hideMiniSync();});
+            }, {includeMetadataChanges:true}, () => {gaOfficeReady=false;gaLeaveReady=false;window.GA_CONFIG.leaveUrl="";gaRenderLeave();hideMiniSync();});
         }
 
         // Membatasi update layar yang terlalu sering agar HP tidak freeze
@@ -1524,7 +1539,7 @@
             dutyHistory=[]; importedBackupLogs=[]; pendingBackupData=[]; newsItems=[]; birthdayGreetings=[];
             clearTimeout(updateUITimeout); historyFilter='daily';
             currentUser = null;
-            gaHRDEpoch++;gaHRDReady=false;gaHRDDraft=gaHRDDefault();
+            gaLeaveReady=false;gaLeaveDirty=false;window.GA_CONFIG.leaveUrl="";gaHRDEpoch++;gaHRDReady=false;gaHRDDraft=gaHRDDefault();
             document.getElementById('login-username').value = "";
             document.getElementById('login-password').value = "";
             document.getElementById('working-badge').classList.add('hidden-element');
@@ -1935,7 +1950,7 @@
             if (tab === 'links') { renderAdminLinkOptions(); renderAdminLinkList(); }
             if (tab === 'worklists') renderAdminWorkLists();
             if (tab === 'config') renderScheduleConfig();
-            if (tab === 'company') {renderCompanySettings();gaLoadHRD();}
+            if (tab === 'company') {renderCompanySettings();gaLoadHRD();gaRenderLeave();}
         };
 
         // --- FITUR BACKUP & IMPORT ABSEN ---
@@ -4010,6 +4025,31 @@
             try{if(!window.GA_DEMO)await window.fbSetDoc(gaHRDRef(),data);gaHRDDraft=data;gaHRDStatus('Penanggung jawab berhasil disimpan.');}
             catch(err){gaHRDStatus('Gagal menyimpan: '+err.message,true);}
             finally{gaHRDBusy=false;document.getElementById('ga-hrd-save').disabled=!gaHRDReady;}
+        };
+        let gaLeaveReady=false,gaLeaveDirty=false,gaLeaveBusy=false;
+        function gaNormalizeLeave(value){
+            if(typeof value!=='string'||value.length>2048)return null;
+            if(!value.trim())return '';
+            try{const url=new URL(value.trim());return url.protocol==='https:'&&url.hostname&&!url.username&&!url.password?url.href:null;}catch{return null;}
+        }
+        function gaRenderLeave(){
+            const input=document.getElementById('ga-leave-url'),button=document.getElementById('ga-leave-save');
+            if(!gaLeaveDirty)input.value=window.GA_CONFIG.leaveUrl;
+            input.oninput=()=>{gaLeaveDirty=true;};
+            button.disabled=!gaLeaveReady||gaLeaveBusy||currentUser?.role!=='admin';
+            if(!gaLeaveBusy&&!gaLeaveDirty)gaStatus('ga-leave-status',gaLeaveReady?(window.GA_CONFIG.leaveUrl?'Link cuti aktif.':'Belum ada link cuti.'):'Menunggu sinkronisasi...');
+        }
+        window.gaSaveLeave=async()=>{
+            if(currentUser?.role!=='admin'||!gaLeaveReady||gaLeaveBusy)return;
+            const input=document.getElementById('ga-leave-url'),url=gaNormalizeLeave(input.value);
+            if(url===null){gaStatus('ga-leave-status','Masukkan URL HTTPS yang valid.',true);return;}
+            gaLeaveBusy=true;gaRenderLeave();gaStatus('ga-leave-status','Menyimpan...');
+            try{
+                await window.fbSetDoc(window.fbDoc(window.fbDb,'artifacts',window.fbAppId,'public','data','settings','leave'),{url});
+                window.GA_CONFIG.leaveUrl=url;gaLeaveDirty=false;input.value=url;
+                gaStatus('ga-leave-status',url?'Link cuti berhasil disimpan.':'Link cuti dinonaktifkan.');
+            }catch(err){gaStatus('ga-leave-status','Gagal menyimpan: '+err.message,true);}
+            finally{gaLeaveBusy=false;document.getElementById('ga-leave-save').disabled=!gaLeaveReady;}
         };
         function renderCompanySettings(){
             if(currentUser?.role!=='admin')return;
