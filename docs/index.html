@@ -154,7 +154,7 @@
                 <button type="button" onclick="gaDemoLogin('admin')" class="w-full ga-gold-button rounded-2xl py-4 font-bold">Lihat Panel Admin</button>
                 <button type="button" onclick="gaDemoLogin('user')" class="w-full ga-outline-button rounded-2xl py-4 font-bold">Lihat Dashboard Karyawan</button>
             </div>
-            <p class="text-center text-[9px] text-slate-400 mt-8 font-medium italic">Powered by SkyOps Solution · V1.2.6</p>
+            <p class="text-center text-[9px] text-slate-400 mt-8 font-medium italic">Powered by SkyOps Solution · V1.2.7</p>
         </div>
     </div>
 
@@ -445,6 +445,7 @@
                     <button type="button" id="ga-hrd-save" onclick="gaSaveHRD()" class="ga-gold-button w-full py-3 rounded-xl font-bold text-xs mt-3" disabled>Simpan Penanggung Jawab</button>
                     <p id="ga-hrd-status" class="ga-status" role="status"></p>
                 </section>
+                <section class="ga-settings-card"><h3><i class="fas fa-user-shield"></i> Akun Administrator</h3><p class="ga-help">Username: admin. Password lama tidak dapat ditampilkan. Hanya Super Admin dapat mereset akun ini.</p><label class="ga-field-label">Email pemulihan admin</label><p id="ga-admin-email" class="text-xs">Belum dimuat</p><button type="button" class="ga-outline-button rounded-xl p-2 text-xs" onclick="gaLoadAdminRecovery()">Muat data admin</button><label class="ga-field-label">Password baru admin</label><div class="flex gap-2"><input id="ga-admin-new" type="password" autocomplete="new-password" class="ga-input flex-1 min-w-0" placeholder="Minimal 12 karakter"><button type="button" class="ga-outline-button px-3 rounded-xl" aria-label="Tampilkan atau sembunyikan password" onclick="const e=document.getElementById('ga-admin-new');e.type=e.type==='password'?'text':'password'"><i class="fas fa-eye"></i></button></div><div class="flex flex-wrap gap-2 mt-3"><button type="button" class="ga-gold-button rounded-xl p-3 text-xs" onclick="gaAdminRecovery(true)">Ubah Password Admin</button><button type="button" class="ga-outline-button rounded-xl p-3 text-xs" onclick="gaAdminRecovery(false)">Siapkan Link Reset</button></div><a id="ga-admin-mail" class="hidden-element ga-outline-button rounded-xl p-3 text-xs block mt-2" href="#">Buka Email &amp; Kirim Link Reset</a><p id="ga-admin-recovery-status" class="ga-status" role="status"></p></section>
                 <section class="ga-settings-card">
                     <h3><i class="fas fa-calendar-check"></i> Integrasi Aplikasi Cuti</h3>
                     <p class="ga-help">Link ini berlaku untuk seluruh karyawan. Tombol Cuti membuka aplikasi pada tab baru.</p>
@@ -851,7 +852,7 @@
                 </div>
                 <div class="bg-slate-50 p-4 rounded-2xl border border-slate-100">
                     <p class="text-[8px] font-black text-slate-400 uppercase mb-1">Email</p>
-                    <p id="my-profile-email" class="text-xs font-bold text-slate-700">-</p>
+                    <p id="my-profile-email" class="text-xs font-bold text-slate-700">-</p><input id="ga-profile-email" type="email" class="ga-input hidden-element" placeholder="Email aktif" maxlength="254">
                 </div>
                 <div class="bg-slate-50 p-4 rounded-2xl border border-slate-100">
                     <p class="text-[8px] font-black text-slate-400 uppercase mb-1">Tanggal Lahir</p>
@@ -863,7 +864,7 @@
                 </div>
                 <div class="pt-4 border-t border-slate-100">
                     <label class="text-[10px] font-black text-blue-600 uppercase mb-2 block">Ubah Password</label>
-                    <input type="password" autocomplete="new-password" id="my-profile-password" class="w-full p-4 bg-blue-50 border border-blue-100 rounded-2xl outline-none text-sm font-bold text-slate-800 focus:ring-2 focus:ring-blue-500" placeholder="Password Baru">
+                    <p class="ga-help">Password lama tidak dapat ditampilkan. Masukkan password saat ini untuk konfirmasi.</p><label class="ga-field-label">Password saat ini</label><div class="flex gap-2"><input id="ga-current-password" type="password" autocomplete="current-password" class="ga-input flex-1 min-w-0" placeholder="Password saat ini"><button type="button" class="ga-outline-button px-3 rounded-xl" aria-label="Tampilkan atau sembunyikan password" onclick="const e=document.getElementById('ga-current-password');e.type=e.type==='password'?'text':'password'"><i class="fas fa-eye"></i></button></div><label class="ga-field-label">Password baru (opsional)</label><div class="flex gap-2"><input id="my-profile-password" type="password" autocomplete="new-password" class="ga-input flex-1 min-w-0" placeholder="Password baru"><button type="button" class="ga-outline-button px-3 rounded-xl" aria-label="Tampilkan atau sembunyikan password" onclick="const e=document.getElementById('my-profile-password');e.type=e.type==='password'?'text':'password'"><i class="fas fa-eye"></i></button></div>
                 </div>
                 <button onclick="saveMyPassword()" class="w-full py-4 gradient-bg text-white rounded-2xl font-black shadow-lg mt-6 active:scale-95 transition-all">SIMPAN PERUBAHAN</button>
             </div>
@@ -1087,7 +1088,7 @@
           try {
 
         const { initializeApp } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js");
-        const { initializeAuth, signInWithEmailAndPassword, signOut, updatePassword, inMemoryPersistence } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js");
+        const { initializeAuth, signInWithEmailAndPassword, signOut, updatePassword, reauthenticateWithCredential, EmailAuthProvider, inMemoryPersistence } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js");
         const { getFirestore, getDoc, getDocFromServer, doc, setDoc, deleteDoc, onSnapshot, collection, query, where, getDocs } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js");
         const { getStorage, ref, uploadBytes, getBlob } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-storage.js");
         const { getFunctions, httpsCallable } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-functions.js");
@@ -1132,6 +1133,7 @@
         };
         window.fbLogout = () => signOut(auth);
         window.fbChangePassword = p => updatePassword(auth.currentUser,p);
+        window.fbReauth = async p => {await reauthenticateWithCredential(auth.currentUser,EmailAuthProvider.credential(auth.currentUser.email,p));await auth.currentUser.getIdToken(true);};
         window.fbAccount = (action,data) => httpsCallable(fn,'attendanceAccount')({action,data});
         window.fbUpload = async (value, folder) => {
             if (typeof value !== 'string' || !value.startsWith('data:image/')) return value ?? null;
@@ -1534,6 +1536,9 @@
         };
         window.handleLogout = function() {
             clearMedia(); users=[]; window.fbLogout().catch(console.error);
+            for(const id of ['ga-admin-new','ga-current-password','my-profile-password','ga-profile-email'])document.getElementById(id).value='';
+            const resetMail=document.getElementById('ga-admin-mail');resetMail.removeAttribute('href');resetMail.classList.add('hidden-element');
+            document.getElementById('ga-admin-email').textContent='Belum dimuat';gaStatus('ga-admin-recovery-status','');
             if (timerInterval) clearInterval(timerInterval);
             stopLogScope(); postListeners.forEach(stop=>stop()); postListeners=[];
             dutyHistory=[]; importedBackupLogs=[]; pendingBackupData=[]; newsItems=[]; birthdayGreetings=[];
@@ -3322,6 +3327,10 @@
             document.getElementById('my-profile-position').textContent = currentUser.jabatan || currentUser.name;
             document.getElementById('my-profile-division').textContent = currentUser.divisi || '-';
             document.getElementById('my-profile-email').textContent = currentUser.email || '-';
+            const em=document.getElementById('ga-profile-email'), staff=currentUser.role==='admin';
+            em.classList.toggle('hidden-element',!staff);document.getElementById('my-profile-email').classList.toggle('hidden-element',staff);
+            em.value='';em.disabled=true;document.getElementById('ga-current-password').value='';
+            if(staff){const who=currentUser;window.fbAccount('staffProfile',{}).then(r=>{if(currentUser===who){em.value=r.data.email;em.disabled=false;}}).catch(()=>showCustomAlert('Email profil belum dapat dimuat.'));}
             document.getElementById('my-profile-username').textContent = currentUser.username || (currentUser.role === 'admin' ? 'admin' : 'news');
             document.getElementById('my-profile-password').value = "";
             document.getElementById('my-profile-dob').textContent = currentUser.dob ? new Date(currentUser.dob).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) : '-';
@@ -3336,11 +3345,17 @@
         window.closeMyProfile = function() { document.getElementById('my-profile-modal').classList.add('hidden-element'); };
 
         async function saveMyPassword() {
-            const input=document.getElementById('my-profile-password');
-            if(input.value.length<12){showCustomAlert('Password minimal 12 karakter.');return;}
-            try {await window.fbChangePassword(input.value);input.value='';closeMyProfile();showCustomAlert('Password berhasil diubah.');}
-            catch(e){showCustomAlert('Gagal mengubah password. Login ulang dan coba lagi.');}
+            const input=document.getElementById('my-profile-password'),old=document.getElementById('ga-current-password'),em=document.getElementById('ga-profile-email');
+            if(!old.value){showCustomAlert('Masukkan password saat ini.');return;}
+            if(input.value&&input.value.length<12){showCustomAlert('Password minimal 12 karakter.');return;}
+            const staff=currentUser?.role==='admin';
+            if(staff&&(em.disabled||!em.checkValidity())){showCustomAlert('Masukkan email aktif yang valid.');return;}
+            if(!input.value&&(!staff||!em.value.trim())){showCustomAlert('Masukkan email aktif atau password baru.');return;}
+            try {await window.fbReauth(old.value);if(staff&&em.value.trim())await window.fbAccount('staffEmail',{email:em.value.trim()});if(input.value)await window.fbChangePassword(input.value);old.value='';input.value='';closeMyProfile();showCustomAlert('Perubahan berhasil disimpan.');}
+            catch(e){showCustomAlert('Gagal menyimpan perubahan. Periksa password saat ini dan coba lagi.');}
         }
+        window.gaLoadAdminRecovery=async()=>{if(!gaIsSuperAdmin())return;try{const r=await window.fbAccount('adminRecovery',{});document.getElementById('ga-admin-email').textContent=r.data.email||'Belum diisi oleh admin';}catch(e){gaStatus('ga-admin-recovery-status',e.message,true);}};
+        window.gaAdminRecovery=async change=>{if(!gaIsSuperAdmin())return;const field=document.getElementById('ga-admin-new'),mail=document.getElementById('ga-admin-mail');mail.classList.add('hidden-element');mail.removeAttribute('href');if(change&&field.value.length<12){showCustomAlert('Password minimal 12 karakter.');return;}const who=currentUser;const run=async()=>{try{if(currentUser!==who||!gaIsSuperAdmin())return;const r=await window.fbAccount(change?'adminPassword':'adminResetLink',change?{password:field.value}:{});if(currentUser!==who||!gaIsSuperAdmin())return;field.value='';if(change){gaStatus('ga-admin-recovery-status','Password admin berhasil diubah.');}else{mail.href='mailto:'+encodeURIComponent(r.data.email)+'?subject='+encodeURIComponent('Reset password GA Attendance')+'&body='+encodeURIComponent('Silakan gunakan link resmi Firebase berikut untuk mengatur password baru:\n'+r.data.link);mail.classList.remove('hidden-element');gaStatus('ga-admin-recovery-status','Link siap. Buka email dan tekan Kirim.');}}catch(e){gaStatus('ga-admin-recovery-status',e.message,true);}};if(change)askConfirm('Ganti password akun admin? Password sebelumnya tidak berlaku.',run);else await run();};
         window.handleProfilePhoto = function(input) {
             const file = input.files[0];
             if (file) {
@@ -4054,6 +4069,7 @@
         };
         function renderCompanySettings(){
             if(!gaIsSuperAdmin())return;
+            gaLoadAdminRecovery();
             gaBrandDraft={...gaBrand};document.getElementById('ga-logo-shape').value=gaBrand.shape;
             document.getElementById('ga-logo-file').value='';gaRefreshLogoPreview();
             const list=document.getElementById('ga-office-list');list.replaceChildren();

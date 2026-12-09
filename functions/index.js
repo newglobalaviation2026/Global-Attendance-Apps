@@ -18,7 +18,34 @@ const keys=(v,allowed,required=allowed)=>obj(v)&&Object.keys(v).every(k=>allowed
 const media=(v,folder)=>v==null||v===''||(typeof v==='string'&&v.startsWith('attendance-media/'+folder+'/')&&/^[a-zA-Z0-9._-]{1,100}$/.test(v.slice(('attendance-media/'+folder+'/').length)));
 function alias(u){u=String(u).trim().toLowerCase();if(/^[a-z0-9._-]{1,30}$/.test(u))return 'u-'+Buffer.from(u).toString('hex')+'@attendance.global-aviation.invalid';if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(u)&&u.length<=200)return 'e-'+createHash('sha256').update(u).digest('hex').slice(0,60)+'@attendance.global-aviation.invalid';fail('Username tidak valid')}
 exports.attendanceAccount=onCall(options,async req=>{
- const a=actor(req);if(a.role!=='admin')deny();
+ const a=actor(req);
+ const actionName=req.data?.action;
+ if(['staffProfile','staffEmail','adminRecovery','adminPassword','adminResetLink'].includes(actionName)){
+  if(a.role!=='admin')deny();
+  const d=req.data?.data||{};
+  const ownUser=await auth.getUser(a.uid);
+  if(ownUser.customClaims?.attendanceTenant!==tenant||ownUser.customClaims?.attendanceRole!=='admin'||ownUser.disabled)deny();
+  const recoveryRef=u=>db.doc(base+'/staffRecovery/'+id(u.uid));
+  const readEmail=async u=>(await recoveryRef(u).get()).data()?.email||'';
+  if(actionName==='staffProfile')return {email:await readEmail(ownUser)};
+  if(actionName==='staffEmail'){
+   check(typeof d.email==='string'&&d.email.length<=254&&/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(d.email)&&!d.email.endsWith('.invalid'),'Email aktif tidak valid');
+   if(Date.now()/1000-req.auth.token.auth_time>300)throw new HttpsError('failed-precondition','Konfirmasi password saat ini terlebih dahulu');
+   await recoveryRef(ownUser).set({email:d.email.trim()});return {ok:true};
+  }
+  if(!a.superAdmin||ownUser.customClaims?.attendanceSuperAdmin!==true)deny();
+  const target=await auth.getUserByEmail(alias('admin'));
+  if(target.disabled||target.customClaims?.attendanceTenant!==tenant||target.customClaims?.attendanceRole!=='admin'||target.customClaims?.attendanceSuperAdmin===true||target.uid===a.uid)deny();
+  if(actionName==='adminRecovery')return {email:await readEmail(target)};
+  if(Date.now()/1000-req.auth.token.auth_time>300)throw new HttpsError('failed-precondition','Login ulang sebagai Super Admin sebelum mereset password');
+  if(actionName==='adminPassword'){
+   check(typeof d.password==='string'&&d.password.length>=12&&d.password.length<=128,'Password minimal 12 karakter');
+   await auth.updateUser(target.uid,{password:d.password});await auth.revokeRefreshTokens(target.uid);return {ok:true};
+  }
+  const email=await readEmail(target);check(email,'Admin belum mengisi email aktif');
+  const link=await auth.generatePasswordResetLink(target.email);return {email,link};
+ }
+ if(a.role!=='admin')deny();
  const {action,data}=req.data||{};check(obj(data));const uid='ga-'+id(data.id),ref=db.doc(base+'/users/'+id(data.id)),dir=db.doc(base+'/directory/'+id(data.id));
  const old=(await ref.get()).data(); if(action==='delete'){
   check(old&&old.role==='user','Akun tidak ditemukan');await auth.deleteUser(uid).catch(e=>{if(e.code!=='auth/user-not-found')throw e});const batch=db.batch();batch.delete(ref);batch.delete(dir);await batch.commit();return {ok:true};
