@@ -51,6 +51,7 @@ exports.attendanceWrite=onCall(options,async req=>{
  if(remove){if(c==='logs'&&a.role==='admin'){await db.runTransaction(async tx=>{const old=(await tx.get(ref)).data();if(old){const ar=db.doc(base+'/active/'+id(old.userId));const active=await tx.get(ar);if(active.data()?.logId===k)tx.delete(ar);}tx.delete(ref);});return {ok:true}}if(c==='news'&&['admin','news_admin'].includes(a.role)){await ref.delete();return {ok:true}}deny();}
  check(obj(data));let d={...data};
  if(c==='settings'){if(a.role!=='admin')deny();settings(d,k);}
+ else if(c==='reportSettings'){if(a.role!=='admin'||k!=='hrd')deny();check(keys(d,['name','position','signature'])&&str(d.name,150)&&d.name.trim()&&str(d.position,150)&&d.position.trim()&&typeof d.signature==='string'&&d.signature.length<=500000&&(d.signature===''||/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(d.signature)));}
  else if(c==='news'){if(!['admin','news_admin'].includes(a.role))deny();check(keys(d,['id','title','type','content','image','date'])&&id(d.id)===k&&str(d.title,250)&&str(d.type,100)&&str(d.content,20000)&&str(d.date,40)&&media(d.image,'news'));}
  else if(c==='greetings'){if(a.role!=='user')deny();check(keys(d,['toId','fromName','timestamp']));const sender=(await db.doc(base+'/users/'+a.id).get()).data();check(sender&& (await db.doc(base+'/directory/'+id(d.toId)).get()).exists);d={toId:id(d.toId),fromName:(sender.rank?sender.rank+' ':'')+sender.name,timestamp:new Date().toISOString()};}
  else if(c==='logs'){

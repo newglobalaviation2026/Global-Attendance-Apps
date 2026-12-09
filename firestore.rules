@@ -11,6 +11,7 @@ service cloud.firestore {
    match /logs/{id} { allow read: if admin() || own(resource.data.userId); }
    match /greetings/{id} { allow read: if admin() || own(resource.data.toId); }
    match /news/{id} { allow read: if member(); }
+   match /reportSettings/hrd { allow get: if admin(); }
    match /settings/{id} { allow get: if id == 'branding' || member(); allow list: if member(); }
   }
   // All writes performed by validated callable functions. No public wildcard.

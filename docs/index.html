@@ -153,7 +153,7 @@
                 <button type="button" onclick="gaDemoLogin('admin')" class="w-full ga-gold-button rounded-2xl py-4 font-bold">Lihat Panel Admin</button>
                 <button type="button" onclick="gaDemoLogin('user')" class="w-full ga-outline-button rounded-2xl py-4 font-bold">Lihat Dashboard Karyawan</button>
             </div>
-            <p class="text-center text-[9px] text-slate-400 mt-8 font-medium italic">Powered by SkyOps Solution · V1.2.2</p>
+            <p class="text-center text-[9px] text-slate-400 mt-8 font-medium italic">Powered by SkyOps Solution · V1.2.3</p>
         </div>
     </div>
 
@@ -429,6 +429,20 @@
                     </div>
                     <p id="ga-logo-status" class="ga-status" role="status"></p>
                     <p class="ga-help">Ikon PWA yang sudah terpasang bergantung pada browser; bila belum berubah, pasang ulang setelah pembaruan.</p>
+                </section>
+                <section class="ga-settings-card">
+                    <h3><i class="fas fa-file-signature"></i> Penanggung Jawab / HRD</h3>
+                    <p class="ga-help">Nama, jabatan dan tanda tangan otomatis ditampilkan pada bagian kanan bawah PDF laporan absensi.</p>
+                    <label class="ga-field-label" for="ga-hrd-name">Nama lengkap</label>
+                    <input id="ga-hrd-name" class="ga-input" maxlength="150" placeholder="Nama penanggung jawab">
+                    <label class="ga-field-label" for="ga-hrd-position">Jabatan</label>
+                    <input id="ga-hrd-position" class="ga-input" maxlength="150" placeholder="HRD / Penanggung Jawab">
+                    <label class="ga-field-label" for="ga-hrd-file">Upload tanda tangan (opsional)</label>
+                    <input id="ga-hrd-file" class="ga-input" type="file" accept="image/png,image/jpeg,image/webp" onchange="gaUploadHRD(event)">
+                    <div id="ga-hrd-preview-wrap" class="hidden-element mt-3 bg-white border rounded-xl p-3 text-center"><img id="ga-hrd-preview" alt="Preview tanda tangan HRD" class="mx-auto max-h-24 object-contain"></div>
+                    <button type="button" onclick="gaRemoveHRDSignature()" class="mt-2 text-xs text-red-600 font-bold">Hapus tanda tangan</button>
+                    <button type="button" id="ga-hrd-save" onclick="gaSaveHRD()" class="ga-gold-button w-full py-3 rounded-xl font-bold text-xs mt-3" disabled>Simpan Penanggung Jawab</button>
+                    <p id="ga-hrd-status" class="ga-status" role="status"></p>
                 </section>
                 <section class="ga-settings-card">
                     <h3><i class="fas fa-map-marker-alt"></i> GPS & Radius Kantor</h3>
@@ -1498,6 +1512,7 @@
             dutyHistory=[]; importedBackupLogs=[]; pendingBackupData=[]; newsItems=[]; birthdayGreetings=[];
             clearTimeout(updateUITimeout); historyFilter='daily';
             currentUser = null;
+            gaHRDEpoch++;gaHRDReady=false;gaHRDDraft=gaHRDDefault();
             document.getElementById('login-username').value = "";
             document.getElementById('login-password').value = "";
             document.getElementById('working-badge').classList.add('hidden-element');
@@ -1908,7 +1923,7 @@
             if (tab === 'links') { renderAdminLinkOptions(); renderAdminLinkList(); }
             if (tab === 'worklists') renderAdminWorkLists();
             if (tab === 'config') renderScheduleConfig();
-            if (tab === 'company') renderCompanySettings();
+            if (tab === 'company') {renderCompanySettings();gaLoadHRD();}
         };
 
         // --- FITUR BACKUP & IMPORT ABSEN ---
@@ -3679,6 +3694,10 @@
 
             const now = new Date(), printWin = window.open('', '_blank');
             if(!printWin){showCustomAlert('Izinkan pop-up untuk mencetak laporan.');return;}
+            let hrd=gaHRDDefault();
+            try{hrd=await gaReadHRD();}catch(err){console.warn('Pengaturan HRD:',err);}
+            const escapeReport=v=>String(v||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+            const hrdSignatureHtml=gaValidLogo(hrd.signature)?'<img src="'+hrd.signature+'" class="signature-img">':'<div style="height:80px"></div>';
             let employeeName = "Karyawan", employeeSignatureHtml = '<div style="height:80px; margin:10px auto;"></div>';
             
             const rawNameQuery = document.getElementById('filter-all-name').value.trim();
@@ -3709,7 +3728,7 @@
                 html += '<tr><td>' + (i + 1) + '</td><td style="text-align:left">' + s.userName + '</td><td>' + (s.userDivision || '-') + '</td><td>' + (s.userPosition || '-') + '</td><td>' + dsIn + '</td><td>' + s.checkIn.time + '</td><td>' + dsOut + '</td><td>' + (s.checkOut ? s.checkOut.time : '-') + '</td><td>' + dur + '</td><td>' + s.workType + ' / ' + s.dutyAs + '</td><td class="remarks-cell">' + (s.checkOut ? s.checkOut.remarks : '-') + '</td></tr>';
             });
 
-            html += '</tbody></table><div class="footer-container"><div class="footer-box"><p style="visibility:hidden;">Dicetak pada: ...</p><p>Mengetahui,</p>' + employeeSignatureHtml + '<p><u><b>' + employeeName + '</b></u></p><p>Karyawan</p></div><div class="footer-box right"><p>Dicetak pada: ' + now.getDate() + ' ' + months[now.getMonth()] + ' ' + now.getFullYear() + ', pukul ' + now.toLocaleTimeString('id-ID').replace(/\./g, ':') + '</p><p>Penanggung Jawab,</p><div style="height:80px"></div><p><u><b>____________________</b></u></p><p>HRD / Penanggung Jawab</p></div></div></body></html>';
+            html += '</tbody></table><div class="footer-container"><div class="footer-box"><p style="visibility:hidden;">Dicetak pada: ...</p><p>Mengetahui,</p>' + employeeSignatureHtml + '<p><u><b>' + employeeName + '</b></u></p><p>Karyawan</p></div><div class="footer-box right"><p>Dicetak pada: ' + now.getDate() + ' ' + months[now.getMonth()] + ' ' + now.getFullYear() + ', pukul ' + now.toLocaleTimeString('id-ID').replace(/\./g, ':') + '</p><p>Penanggung Jawab,</p>' + hrdSignatureHtml + '<p><u><b>' + escapeReport(hrd.name||"____________________") + '</b></u></p><p>' + escapeReport(hrd.position) + '</p></div></div></body></html>';
             
             if(window.GA_DEMO) html=html.replace("<body>","<body><p style=\"text-align:center;color:#8b5e15;font-weight:bold\">SIMULASI — BUKAN LAPORAN RESMI</p>");
             printWin.document.write(html);
@@ -3888,6 +3907,61 @@
             try{const result=await gaMakeIcon(brand,192);if(epoch===gaPreviewEpoch)document.getElementById('ga-preview-pwa').src=result;}catch(error){console.warn(error);}
         }
         function gaStatus(id,message,err=false){const e=document.getElementById(id);if(e){e.textContent=message;e.style.color=err?'#b91c1c':'#74601d';}}
+        const gaHRDRef=()=>window.fbDoc(window.fbDb,'artifacts',window.fbAppId,'public','data','reportSettings','hrd');
+        const gaHRDDefault=()=>({name:'',position:'HRD / Penanggung Jawab',signature:''});
+        let gaHRDDraft=gaHRDDefault(),gaHRDReady=false,gaHRDBusy=false,gaHRDEpoch=0;
+        const gaHRDStatus=(msg,err=false)=>gaStatus('ga-hrd-status',msg,err);
+        function gaRenderHRDSignature(){
+            const img=document.getElementById('ga-hrd-preview');
+            document.getElementById('ga-hrd-preview-wrap').classList.toggle('hidden-element',!gaHRDDraft.signature);
+            if(gaHRDDraft.signature)img.src=gaHRDDraft.signature;else img.removeAttribute('src');
+        }
+        async function gaReadHRD(){
+            if(currentUser?.role!=='admin')throw Error('Akses admin diperlukan');
+            if(window.GA_DEMO)return gaHRDDraft;
+            const snap=await window.fbGetDocFromServer(gaHRDRef());
+            return snap.exists()?{...gaHRDDefault(),...snap.data()}:gaHRDDefault();
+        }
+        async function gaLoadHRD(){
+            if(currentUser?.role!=='admin'||gaHRDBusy)return;
+            const epoch=++gaHRDEpoch;gaHRDReady=false;document.getElementById('ga-hrd-save').disabled=true;
+            gaHRDStatus('Memuat pengaturan...');
+            try{
+                const d=await gaReadHRD();
+                if(epoch!==gaHRDEpoch||currentUser?.role!=='admin')return;
+                gaHRDDraft=d;document.getElementById('ga-hrd-name').value=d.name;document.getElementById('ga-hrd-position').value=d.position;
+                document.getElementById('ga-hrd-file').value='';gaRenderHRDSignature();gaHRDReady=true;gaHRDStatus('Pengaturan siap.');
+            }catch(err){if(epoch===gaHRDEpoch)gaHRDStatus('Pengaturan belum dapat dimuat. Periksa deployment Firebase atau koneksi.',true);}
+            finally{if(epoch===gaHRDEpoch)document.getElementById('ga-hrd-save').disabled=!gaHRDReady;}
+        }
+        window.gaRemoveHRDSignature=()=>{if(!gaHRDReady||gaHRDBusy)return;gaHRDDraft.signature='';document.getElementById('ga-hrd-file').value='';gaRenderHRDSignature();gaHRDStatus('Klik Simpan untuk menghapus tanda tangan.');};
+        window.gaUploadHRD=async event=>{
+            const file=event.target.files[0];if(!file||!gaHRDReady||gaHRDBusy)return;
+            if(!['image/png','image/jpeg','image/webp'].includes(file.type)||!file.size||file.size>5*1024*1024){event.target.value='';gaHRDStatus('Pilih PNG, JPG, WEBP maksimal 5 MB.',true);return;}
+            const epoch=gaHRDEpoch,url=URL.createObjectURL(file);gaHRDBusy=true;document.getElementById('ga-hrd-save').disabled=true;
+            try{
+                const img=await gaLoadImage(url),canvas=document.createElement('canvas');let encoded='';
+                for(const size of [800,640,480,320]){
+                    const scale=Math.min(1,size/img.naturalWidth,400/img.naturalHeight);
+                    canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+                    canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);encoded=canvas.toDataURL('image/png');
+                    if(encoded.length<=500000)break;
+                }
+                if(encoded.length>500000)throw Error('Gambar terlalu besar.');
+                if(epoch!==gaHRDEpoch||currentUser?.role!=='admin')return;
+                gaHRDDraft.signature=encoded;gaRenderHRDSignature();gaHRDStatus('Tanda tangan siap disimpan.');
+            }catch(err){gaHRDStatus(err.message||'Upload gagal.',true);}
+            finally{URL.revokeObjectURL(url);gaHRDBusy=false;document.getElementById('ga-hrd-save').disabled=!gaHRDReady;}
+        };
+        window.gaSaveHRD=async()=>{
+            if(currentUser?.role!=='admin'||!gaHRDReady||gaHRDBusy)return;
+            const data={name:document.getElementById('ga-hrd-name').value.trim(),position:document.getElementById('ga-hrd-position').value.trim(),signature:gaHRDDraft.signature};
+            if(!data.name||!data.position||/[<>"'&]/.test(data.name+data.position)){gaHRDStatus('Isi nama dan jabatan yang valid.',true);return;}
+            gaHRDBusy=true;document.getElementById('ga-hrd-save').disabled=true;
+            try{if(!window.GA_DEMO)await window.fbSetDoc(gaHRDRef(),data);gaHRDDraft=data;gaHRDStatus('Penanggung jawab berhasil disimpan.');}
+            catch(err){gaHRDStatus('Gagal menyimpan: '+err.message,true);}
+            finally{gaHRDBusy=false;document.getElementById('ga-hrd-save').disabled=!gaHRDReady;}
+        };
         function renderCompanySettings(){
             if(currentUser?.role!=='admin')return;
             gaBrandDraft={...gaBrand};document.getElementById('ga-logo-shape').value=gaBrand.shape;
