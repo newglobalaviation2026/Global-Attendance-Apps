@@ -153,7 +153,7 @@
                 <button type="button" onclick="gaDemoLogin('admin')" class="w-full ga-gold-button rounded-2xl py-4 font-bold">Lihat Panel Admin</button>
                 <button type="button" onclick="gaDemoLogin('user')" class="w-full ga-outline-button rounded-2xl py-4 font-bold">Lihat Dashboard Karyawan</button>
             </div>
-            <p class="text-center text-[9px] text-slate-400 mt-8 font-medium italic">Powered by SkyOps Solution · V1.2</p>
+            <p class="text-center text-[9px] text-slate-400 mt-8 font-medium italic">Powered by SkyOps Solution · V1.2.1</p>
         </div>
     </div>
 
@@ -1050,7 +1050,7 @@
 
         const { initializeApp } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js");
         const { initializeAuth, signInWithEmailAndPassword, signOut, updatePassword, inMemoryPersistence } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js");
-        const { getFirestore, getDoc, doc, setDoc, deleteDoc, onSnapshot, collection, query, where, getDocs } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js");
+        const { getFirestore, getDoc, getDocFromServer, doc, setDoc, deleteDoc, onSnapshot, collection, query, where, getDocs } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js");
         const { getStorage, ref, uploadBytes, getBlob } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-storage.js");
         const { getFunctions, httpsCallable } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-functions.js");
         const appId = window.GA_CONFIG.namespace;
@@ -1072,6 +1072,7 @@
         window.fbGetDocs = getDocs;
         const storage = getStorage(app), fn = getFunctions(app, window.GA_CONFIG.functionsRegion);
         window.fbGetDoc = getDoc;
+        window.fbGetDocFromServer = getDocFromServer;
         // Production rules must allow unauthenticated GET only on settings/branding.
         // Brand and office writes must be restricted to verified company administrators.
         window.gaStartBrandListener = () => onSnapshot(doc(db,'artifacts',appId,'public','data','settings','branding'),snap=>{
@@ -1172,7 +1173,7 @@
             holiday: { date: "", name: "" }
         };
         const officePoints = [...window.GA_CONFIG.officePoints];
-        let gaOfficeReady=window.GA_DEMO, gaCompanySettingsReady=window.GA_DEMO;
+        let gaOfficeReady=window.GA_DEMO, gaCompanySettingsReady=window.GA_DEMO, gaOfficeLoading=false;
         let videoStream, capturedPhoto = null, workPhotoBase64 = null;
         let gaGpsReady=false;
         let currentMode = 'check-in', currentPos = { lat: 0, lng: 0 };
@@ -1318,8 +1319,9 @@
         }));
         new MutationObserver(()=>document.querySelectorAll('img[src^="attendance-media/"]').forEach(img=>mediaObserver.observe(img))).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['src']});
         let postListeners = [], logListeners = [], logGeneration = 0, logsReady = false;
-        function trackPostListener(ref, callback) {
-            postListeners.push(window.fbOnSnapshot(ref, callback, err => console.error('Sync:', err)));
+        function trackPostListener(ref, callback, options=null, onError=null) {
+            const error = err => {console.error('Sync:', err); onError?.(err);};
+            postListeners.push(options ? window.fbOnSnapshot(ref, options, callback, error) : window.fbOnSnapshot(ref, callback, error));
         }
         function stopLogScope() {
             logGeneration++;
@@ -1404,7 +1406,7 @@
                 if(!snapshot.metadata?.fromCache){
                     const next=officeDoc?gaNormalizeOffices(officeDoc.data().points):gaNormalizeOffices(window.GA_CONFIG.officePoints);
                     if(next) {officePoints.splice(0,officePoints.length,...next);gaOfficeReady=true;gaCompanySettingsReady=true;}
-                    else {gaOfficeReady=false;console.warn('Konfigurasi kantor tidak valid');}
+                    else {gaOfficeReady=false;gaCompanySettingsReady=true;console.warn('Konfigurasi kantor tidak valid');}
                 }
                 snapshot.forEach(docSnap => {
                     const data = docSnap.data();
@@ -1421,7 +1423,7 @@
                 });
                 if(firstCompanyLoad && gaCompanySettingsReady && adminTab==='company')renderCompanySettings();
                 hideMiniSync();
-            });
+            }, {includeMetadataChanges:true}, () => {gaOfficeReady=false;hideMiniSync();});
         }
 
         // Membatasi update layar yang terlalu sering agar HP tidak freeze
@@ -2516,15 +2518,21 @@
                 let html = '<div><div class="flex items-center gap-3 mb-4 px-2"><span class="h-px bg-slate-200 flex-grow"></span><span class="text-[10px] font-black text-slate-400 uppercase tracking-widest">' + div + '</span><span class="h-px bg-slate-200 flex-grow"></span></div><div class="grid grid-cols-1 gap-3">';
                 groups[div].forEach(u => {
                     const avatar = u.profilePic ? '<img src="' + u.profilePic + '" class="w-full h-full object-cover">' : '<i class="fas fa-user text-slate-300"></i>';
-                    html += '<div onclick="openUserForm(' + u.id + ')" class="bg-white p-5 rounded-3xl shadow-sm flex items-center justify-between hover:shadow-md transition-all cursor-pointer border border-slate-50"><div class="flex items-center gap-4"><div class="w-12 h-12 bg-slate-50 rounded-2xl flex items-center justify-center overflow-hidden border border-slate-100">' + avatar + '</div><div><h4 class="text-sm font-black text-slate-800">' + u.name + '</h4><p class="text-[10px] font-bold text-blue-600 uppercase">' + u.jabatan + '</p></div></div><i class="fas fa-chevron-right text-slate-200 text-xs"></i></div>';
+                    html += '<div data-employee-id="' + u.id + '" role="button" tabindex="0" class="bg-white p-5 rounded-3xl shadow-sm flex items-center justify-between hover:shadow-md transition-all cursor-pointer border border-slate-50"><div class="flex items-center gap-4"><div class="w-12 h-12 bg-slate-50 rounded-2xl flex items-center justify-center overflow-hidden border border-slate-100">' + avatar + '</div><div><h4 class="text-sm font-black text-slate-800">' + u.name + '</h4><p class="text-[10px] font-bold text-blue-600 uppercase">' + u.jabatan + '</p></div></div><i class="fas fa-chevron-right text-slate-200 text-xs"></i></div>';
                 });
                 html += '</div></div>';
                 if (container) container.insertAdjacentHTML('beforeend', html);
             }
+            container.querySelectorAll('[data-employee-id]').forEach(card=>{
+                const open=()=>window.openUserForm(card.dataset.employeeId);
+                card.onclick=open;card.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open();}};
+            });
             updateAdminUserDatalist();
         }
 
         window.openUserForm = function(userId = null) {
+            if(currentUser?.role!=='admin')return;
+            if(userId!=null&&!users.some(u=>String(u.id)===String(userId))){showCustomAlert('Data karyawan tidak ditemukan. Muat ulang daftar.');return;}
             const modal = document.getElementById('user-form-modal'),
                 title = document.getElementById('user-form-title'),
                 deleteBtn = document.getElementById('btn-delete-user'),
@@ -2579,8 +2587,10 @@
                         }
                     }
 
+                    if(u.rank&&!availableRanks.includes(u.rank))rankSel.add(new Option(u.rank,u.rank),rankSel.options[rankSel.options.length-1]);
                     document.getElementById('reg-rank').value = u.rank;
                     document.getElementById('reg-position').value = u.jabatan;
+                    if(u.divisi&&!availableDivisions.includes(u.divisi))divSel.add(new Option(u.divisi,u.divisi),divSel.options[divSel.options.length-1]);
                     document.getElementById('reg-division').value = u.divisi;
                     document.getElementById('reg-email').value = u.email;
                     document.getElementById('reg-username').value = u.username;
@@ -2670,7 +2680,8 @@
 
             const data = {
                 id: id || String(crypto.randomUUID()), name, dob, rank, jabatan, divisi,
-                email, username: user, password: pass, profilePic: profilePicBase64, signature: signatureUrl
+                email, username: user, password: pass, profilePic: profilePicBase64, signature: signatureUrl,
+                cvLink: users.find(u=>String(u.id)===id)?.cvLink||'', cvMenuName: users.find(u=>String(u.id)===id)?.cvMenuName||''
             };
             
             if (pass && pass.length < 6) { showCustomAlert("Password minimal 6 karakter."); return; }
@@ -2689,17 +2700,32 @@
             const idInput = document.getElementById('edit-user-id').value;
             if (!idInput) return;
             askConfirm("Hapus karyawan ini secara permanen dari server?", async () => {
-                const idNum = parseFloat(idInput);
-                users = users.filter(u => u.id != idNum);
+                if((await callCloud('deleteUser',{id:idInput})).status!=='success')return;
+                users = users.filter(u => String(u.id)!==idInput);
                 closeUserForm();
                 renderUserList();
-                await callCloud("deleteUser", { id: idNum });
             });
         };
 
-        window.openForm = function(mode) {
+        window.openForm = async function(mode) {
             if (!logsReady) { showCustomAlert("Tunggu sinkronisasi absensi selesai."); return; }
-            if (!window.GA_DEMO && (!gaOfficeReady || !officePoints.length)) { showCustomAlert('Radius kantor Global Aviation belum dikonfigurasi.'); return; }
+            if (!window.GA_DEMO && (!gaOfficeReady || !officePoints.length)) {
+                if(gaOfficeLoading)return;
+                gaOfficeLoading=true;
+                const session=currentUser;
+                showMiniSync('MEMUAT GPS KANTOR...');
+                try {
+                    const snap=await window.fbGetDocFromServer(window.fbDoc(window.fbDb,'artifacts',window.fbAppId,'public','data','settings','offices'));
+                    if(currentUser!==session)return;
+                    const next=gaNormalizeOffices(snap.exists()?snap.data().points:[]);
+                    if(!next)throw Error('Konfigurasi GPS kantor tidak valid.');
+                    officePoints.splice(0,officePoints.length,...next);gaOfficeReady=true;
+                } catch(err) {
+                    if(currentUser===session)showCustomAlert('Gagal menyinkronkan GPS kantor. Periksa koneksi dan coba kembali.');
+                    return;
+                } finally {gaOfficeLoading=false;hideMiniSync();}
+                if(!officePoints.length){showCustomAlert('Radius kantor Global Aviation belum dikonfigurasi. Hubungi admin.');return;}
+            }
             currentMode = mode;
             gaGpsReady=window.GA_DEMO;
             workPhotoBase64 = null;
@@ -3749,7 +3775,8 @@
             const out=[];
             for(let i=0;i<points.length;i++){
                 const p=points[i]; if(!p||p.lat===''||p.lng===''||p.radius===''||p.lat==null||p.lng==null||p.radius==null)return null;
-                const lat=Number(p.lat),lng=Number(p.lng),radius=Number(p.radius);
+                const decimal=v=>Number(String(v).trim().replace(',','.'));
+                const lat=decimal(p.lat),lng=decimal(p.lng),radius=Number(p.radius);
                 if(!Number.isFinite(lat)||!Number.isFinite(lng)||!Number.isFinite(radius)||lat < -90||lat>90||lng < -180||lng>180||!Number.isInteger(radius)||radius<1||radius>100000)return null;
                 const name=String(p.name||'Kantor '+(i+1)).trim().slice(0,100);
                 if(!name)return null;
@@ -3859,7 +3886,7 @@
             const list=document.getElementById('ga-office-list');
             if(list.children.length>=30){gaStatus('ga-office-status','Maksimal 30 lokasi.',true);return;}
             const row=document.createElement('div');row.className='ga-office-item';
-            row.innerHTML='<div class="flex items-center justify-between gap-2"><span class="text-xs font-black text-amber-800">Titik kantor</span><button type="button" class="ga-remove-office text-xs font-bold text-red-600 px-2 py-2" aria-label="Hapus lokasi"><i class="fas fa-trash mr-1"></i> Hapus</button></div><label class="ga-field-label">Nama lokasi<input class="ga-input ga-name" placeholder="Contoh: Head Office" maxlength="100"></label><div class="ga-office-grid"><label class="ga-field-label">Latitude<input class="ga-input ga-lat" type="number" inputmode="decimal" step="any" min="-90" max="90" placeholder="-6.123456"></label><label class="ga-field-label">Longitude<input class="ga-input ga-lng" type="number" inputmode="decimal" step="any" min="-180" max="180" placeholder="106.123456"></label></div><label class="ga-field-label">Radius (meter)<input class="ga-input ga-radius" type="number" inputmode="numeric" min="1" max="100000" step="1"></label><button type="button" class="ga-map-link text-xs font-bold text-amber-800 py-2"><i class="fas fa-map mr-1"></i> Cek titik di peta</button>';
+            row.innerHTML='<div class="flex items-center justify-between gap-2"><span class="text-xs font-black text-amber-800">Titik kantor</span><button type="button" class="ga-remove-office text-xs font-bold text-red-600 px-2 py-2" aria-label="Hapus lokasi"><i class="fas fa-trash mr-1"></i> Hapus</button></div><label class="ga-field-label">Nama lokasi<input class="ga-input ga-name" placeholder="Contoh: Head Office" maxlength="100"></label><div class="ga-office-grid"><label class="ga-field-label">Latitude<input class="ga-input ga-lat" type="text" inputmode="decimal" step="any" min="-90" max="90" placeholder="-6.123456"></label><label class="ga-field-label">Longitude<input class="ga-input ga-lng" type="text" inputmode="decimal" step="any" min="-180" max="180" placeholder="106.123456"></label></div><label class="ga-field-label">Radius (meter)<input class="ga-input ga-radius" type="number" inputmode="numeric" min="1" max="100000" step="1"></label><button type="button" class="ga-map-link text-xs font-bold text-amber-800 py-2"><i class="fas fa-map mr-1"></i> Cek titik di peta</button>';
             for(const [cls,k] of [['.ga-name','name'],['.ga-lat','lat'],['.ga-lng','lng'],['.ga-radius','radius']])row.querySelector(cls).value=point[k]??'';
             row.querySelector('.ga-remove-office').onclick=()=>{row.remove();gaStatus('ga-office-status','Perubahan belum disimpan.');};
             row.querySelector('.ga-map-link').onclick=()=>{const lat=row.querySelector('.ga-lat').value,lng=row.querySelector('.ga-lng').value;const found=gaNormalizeOffices([{name:'Peta',lat,lng,radius:1}]);if(!found){gaStatus('ga-office-status','Isi koordinat yang valid terlebih dahulu.',true);return;}window.open('https://www.google.com/maps?q='+encodeURIComponent(found[0].lat+','+found[0].lng),'_blank','noopener,noreferrer');};
