@@ -17,6 +17,41 @@ const obj=v=>v&&typeof v==='object'&&!Array.isArray(v);
 const keys=(v,allowed,required=allowed)=>obj(v)&&Object.keys(v).every(k=>allowed.includes(k))&&required.every(k=>Object.hasOwn(v,k));
 const media=(v,folder)=>v==null||v===''||(typeof v==='string'&&v.startsWith('attendance-media/'+folder+'/')&&/^[a-zA-Z0-9._-]{1,100}$/.test(v.slice(('attendance-media/'+folder+'/').length)));
 function alias(u){u=String(u).trim().toLowerCase();if(/^[a-z0-9._-]{1,30}$/.test(u))return 'u-'+Buffer.from(u).toString('hex')+'@attendance.global-aviation.invalid';if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(u)&&u.length<=200)return 'e-'+createHash('sha256').update(u).digest('hex').slice(0,60)+'@attendance.global-aviation.invalid';fail('Username tidak valid')}
+// Public employee recovery: never return an account identifier or reset URL to the caller.
+const {defineSecret}=require('firebase-functions/params');
+const employeeMailSecret=defineSecret('GA_EMPLOYEE_RESET_GMAIL_APP_PASSWORD');
+exports.attendanceEmployeeReset=onCall({...options,maxInstances:3,timeoutSeconds:60,secrets:[employeeMailSecret]},async req=>{
+ const raw=typeof req.data?.email==='string'?req.data.email.trim():'';
+ check(raw.length<=254&&/^[^\s@<>(),;:"]+@[^\s@<>(),;:"]+\.[^\s@<>(),;:"]+$/.test(raw),'Masukkan email yang valid');
+ const email=raw.toLowerCase(),hash=v=>createHash('sha256').update(v).digest('hex');
+ const now=Date.now(),windowMs=3600000,rate=db.collection(base+'/employeeResetRate');
+ const refs=[rate.doc('global'),rate.doc('ip-'+hash(req.rawRequest.ip||'unknown')),rate.doc('email-'+hash(email))];
+ const limits=[30,6,1],windows=[windowMs,windowMs,300000];
+ const allowed=await db.runTransaction(async tx=>{
+  const snaps=await Promise.all(refs.map(r=>tx.get(r)));
+  const values=snaps.map((snap,i)=>{const d=snap.data();return d&&now-d.start<windows[i]?d:{start:now,count:0};});
+  if(values.some((v,i)=>v.count>=limits[i]))return false;
+  refs.forEach((r,i)=>tx.set(r,{start:values[i].start,count:values[i].count+1}));return true;
+ });
+ if(!allowed)return {ok:true};
+ try{
+  const users=db.collection(base+'/users');
+  const matches=await Promise.all([...new Set([raw,email])].map(e=>users.where('email','==',e).limit(2).get()));
+  const records=new Map();for(const snap of matches)for(const doc of snap.docs)records.set(doc.id,doc.data());
+  if(records.size!==1)return {ok:true};
+  const [employeeId,profile]=records.entries().next().value;
+  if(profile.role!=='user'||String(profile.id)!==employeeId||String(profile.email).trim().toLowerCase()!==email)return {ok:true};
+  const target=await auth.getUser('ga-'+id(employeeId));
+  const c=target.customClaims;
+  if(target.disabled||c?.attendanceTenant!==tenant||c?.attendanceRole!=='user'||c?.attendanceSuperAdmin===true||String(c?.attendanceId)!==employeeId||target.email!==alias(profile.username))return {ok:true};
+  const link=await auth.generatePasswordResetLink(target.email);
+  const nodemailer=require('nodemailer');
+  const sender='newglobalaviation@gmail.com';
+  const transport=nodemailer.createTransport({host:'smtp.gmail.com',port:465,secure:true,auth:{user:sender,pass:employeeMailSecret.value().replace(/\s/g,'')},connectionTimeout:10000,greetingTimeout:10000,socketTimeout:20000});
+  await transport.sendMail({from:{name:'Global Aviation Attendance',address:sender},to:profile.email.trim(),subject:'Reset Password Global Aviation Attendance',text:'Anda meminta reset password Global Aviation Attendance. Buka link resmi Firebase berikut untuk membuat password baru:\n\n'+link+'\n\nJika Anda tidak meminta reset, abaikan email ini. Username Anda tetap sama.'});
+ }catch(err){console.error('Employee reset delivery failed',String(err.code||'unknown'));}
+ return {ok:true};
+});
 exports.attendanceAccount=onCall(options,async req=>{
  const a=actor(req);
  const actionName=req.data?.action;
