@@ -18,9 +18,13 @@ const keys=(v,allowed,required=allowed)=>obj(v)&&Object.keys(v).every(k=>allowed
 const media=(v,folder)=>v==null||v===''||(typeof v==='string'&&v.startsWith('attendance-media/'+folder+'/')&&/^[a-zA-Z0-9._-]{1,100}$/.test(v.slice(('attendance-media/'+folder+'/').length)));
 function alias(u){u=String(u).trim().toLowerCase();if(/^[a-z0-9._-]{1,30}$/.test(u))return 'u-'+Buffer.from(u).toString('hex')+'@attendance.global-aviation.invalid';if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(u)&&u.length<=200)return 'e-'+createHash('sha256').update(u).digest('hex').slice(0,60)+'@attendance.global-aviation.invalid';fail('Username tidak valid')}
 // Public employee recovery: never return an account identifier or reset URL to the caller.
-const {defineSecret}=require('firebase-functions/params');
-const employeeMailSecret=defineSecret('GA_EMPLOYEE_RESET_GMAIL_APP_PASSWORD');
-exports.attendanceEmployeeReset=onCall({...options,maxInstances:3,timeoutSeconds:60,secrets:[employeeMailSecret]},async req=>{
+const leaveBase='global_leave/data';
+const sharedRef=employeeId=>db.doc(base+'/sharedAccounts/'+id(employeeId));
+async function ordinaryLeave(uid,email){
+ const [staff,head,admin,superadmin]=await Promise.all(['users','heads','admins','superadmins'].map(n=>db.doc(leaveBase+'/'+n+'/'+uid).get()));
+ return staff.exists&&!head.exists&&!admin.exists&&!superadmin.exists&&String(staff.data().Email||'').trim().toLowerCase()===email;
+}
+exports.attendanceEmployeeReset=onCall({...options,maxInstances:3,timeoutSeconds:60},async req=>{
  const raw=typeof req.data?.email==='string'?req.data.email.trim():'';
  check(raw.length<=254&&/^[^\s@<>(),;:"]+@[^\s@<>(),;:"]+\.[^\s@<>(),;:"]+$/.test(raw),'Masukkan email yang valid');
  const email=raw.toLowerCase(),hash=v=>createHash('sha256').update(v).digest('hex');
@@ -35,21 +39,13 @@ exports.attendanceEmployeeReset=onCall({...options,maxInstances:3,timeoutSeconds
  });
  if(!allowed)return {ok:true};
  try{
-  const users=db.collection(base+'/users');
-  const matches=await Promise.all([...new Set([raw,email])].map(e=>users.where('email','==',e).limit(2).get()));
-  const records=new Map();for(const snap of matches)for(const doc of snap.docs)records.set(doc.id,doc.data());
-  if(records.size!==1)return {ok:true};
-  const [employeeId,profile]=records.entries().next().value;
-  if(profile.role!=='user'||String(profile.id)!==employeeId||String(profile.email).trim().toLowerCase()!==email)return {ok:true};
-  const target=await auth.getUser('ga-'+id(employeeId));
-  const c=target.customClaims;
-  if(target.disabled||c?.attendanceTenant!==tenant||c?.attendanceRole!=='user'||c?.attendanceSuperAdmin===true||String(c?.attendanceId)!==employeeId||target.email!==alias(profile.username))return {ok:true};
-  const link=await auth.generatePasswordResetLink(target.email);
-  const nodemailer=require('nodemailer');
-  const sender='newglobalaviation@gmail.com';
-  const transport=nodemailer.createTransport({host:'smtp.gmail.com',port:465,secure:true,auth:{user:sender,pass:employeeMailSecret.value().replace(/\s/g,'')},connectionTimeout:10000,greetingTimeout:10000,socketTimeout:20000});
-  await transport.sendMail({from:{name:'Global Aviation Attendance',address:sender},to:profile.email.trim(),subject:'Reset Password Global Aviation Attendance',text:'Anda meminta reset password Global Aviation Attendance. Buka link resmi Firebase berikut untuk membuat password baru:\n\n'+link+'\n\nJika Anda tidak meminta reset, abaikan email ini. Username Anda tetap sama.'});
- }catch(err){console.error('Employee reset delivery failed',String(err.code||'unknown'));}
+  const target=await auth.getUserByEmail(email),c=target.customClaims||{};
+  if(target.disabled||c.attendanceTenant!==tenant||c.attendanceRole!=='user'||c.attendanceSuperAdmin===true||!c.attendanceId)return {ok:true};
+  const link=(await sharedRef(c.attendanceId).get()).data();
+  if(!link||link.uid!==target.uid||link.email!==email||!await ordinaryLeave(target.uid,email))return {ok:true};
+  const result=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key=AIzaSyDiSjYP1qJ3V4hzdgi6j569N2qJJCIMGlc',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({requestType:'PASSWORD_RESET',email}),signal:AbortSignal.timeout(10000)});
+  if(!result.ok)console.error('Native reset rejected',result.status);
+ }catch(err){console.error('Native reset lookup failed',String(err.code||'unknown'));}
  return {ok:true};
 });
 exports.attendanceAccount=onCall(options,async req=>{
@@ -82,7 +78,13 @@ exports.attendanceAccount=onCall(options,async req=>{
  }
  if(a.role!=='admin')deny();
  const {action,data}=req.data||{};check(obj(data));const uid='ga-'+id(data.id),ref=db.doc(base+'/users/'+id(data.id)),dir=db.doc(base+'/directory/'+id(data.id));
- const old=(await ref.get()).data(); if(action==='delete'){
+ const old=(await ref.get()).data(), shared=(await sharedRef(data.id).get()).data();
+ if(shared){
+  if(action==='delete')throw new HttpsError('failed-precondition','Akun terhubung Cuti. Lepaskan akses Absensi melalui pengelola Firebase terlebih dahulu.');
+  check(action==='save'&&old&&old.role==='user');
+  check(String(data.email||'').trim().toLowerCase()===shared.email&&data.username===old.username&&!data.password,'Email/username akun bersama tidak dapat diubah; gunakan reset password bersama.');
+ }
+ if(action==='delete'){
   check(old&&old.role==='user','Akun tidak ditemukan');await auth.deleteUser(uid).catch(e=>{if(e.code!=='auth/user-not-found')throw e});const batch=db.batch();batch.delete(ref);batch.delete(dir);await batch.commit();return {ok:true};
  }
  check(action==='save');const allowed=['id','name','dob','rank','jabatan','divisi','email','username','password','profilePic','signature','cvLink','cvMenuName','role'];
@@ -93,9 +95,10 @@ exports.attendanceAccount=onCall(options,async req=>{
  check(media(data.profilePic,'directory')); const email=alias(data.username);check(email!=='u-737570657261646d696e@attendance.global-aviation.invalid','Username superadmin khusus pemilik aplikasi');
  const p=data.password;check(p==null||p===''||(typeof p==='string'&&p.length>=6&&p.length<=128));
  const existing=await auth.getUser(uid).catch(e=>{if(e.code==='auth/user-not-found')return null;throw e});
- if(existing){if(existing.customClaims?.attendanceSuperAdmin===true)deny();if(existing.customClaims?.attendanceTenant!==tenant && (existing.customClaims?.attendanceTenant || existing.email!==email || old))deny();await auth.updateUser(uid,{email,...(p?{password:p}:{})});if(p)await auth.revokeRefreshTokens(uid);}
+ if(shared){check(shared.uid&&await ordinaryLeave(shared.uid,shared.email),'Akun Cuti bukan karyawan aktif');}
+ else if(existing){if(existing.customClaims?.attendanceSuperAdmin===true)deny();if(existing.customClaims?.attendanceTenant!==tenant && (existing.customClaims?.attendanceTenant || existing.email!==email || old))deny();await auth.updateUser(uid,{email,...(p?{password:p}:{})});if(p)await auth.revokeRefreshTokens(uid);}
  else {check(p,'Password diperlukan');await auth.createUser({uid,email,password:p});}
- await auth.setCustomUserClaims(uid,{attendanceTenant:tenant,attendanceRole:'user',attendanceId:id(data.id)});
+ if(!shared)await auth.setCustomUserClaims(uid,{attendanceTenant:tenant,attendanceRole:'user',attendanceId:id(data.id)});
  const profile={id:id(data.id),role:'user',name:data.name,rank:data.rank,jabatan:data.jabatan,divisi:data.divisi,username:data.username,email:data.email||'',dob:data.dob||'',profilePic:data.profilePic||null,signature:data.signature||'',cvLink:data.cvLink||'',cvMenuName:data.cvMenuName||''};
  const {name,rank,jabatan,divisi,dob,profilePic}=profile;
  const batch=db.batch();batch.set(ref,profile);batch.set(dir,{id:profile.id,name,rank,jabatan,divisi,dob,profilePic});await batch.commit();return {ok:true};

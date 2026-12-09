@@ -152,7 +152,7 @@
             </form>
             <form id="ga-forgot-form" class="hidden-element space-y-3 mt-4 border border-slate-100 rounded-2xl p-4 bg-slate-50" onsubmit="gaEmployeeForgot(event)">
                 <h3 class="font-black text-slate-800 text-sm">Reset Password Karyawan</h3>
-                <p class="text-xs text-slate-500">Masukkan email aktif yang terdaftar pada profil karyawan. Khusus akun karyawan.</p>
+                <p class="text-xs text-slate-500">Khusus karyawan yang akun Absensi dan Cuti sudah terhubung. Gunakan email Cuti terdaftar.</p>
                 <label for="ga-forgot-email" class="text-xs font-bold text-slate-600">Email terdaftar</label>
                 <input id="ga-forgot-email" type="email" required maxlength="254" autocomplete="email" class="ga-input" placeholder="nama@email.com">
                 <button id="ga-forgot-send" type="submit" class="ga-gold-button w-full py-3 rounded-xl text-xs font-bold">Kirim Link Reset</button>
@@ -164,7 +164,7 @@
                 <button type="button" onclick="gaDemoLogin('admin')" class="w-full ga-gold-button rounded-2xl py-4 font-bold">Lihat Panel Admin</button>
                 <button type="button" onclick="gaDemoLogin('user')" class="w-full ga-outline-button rounded-2xl py-4 font-bold">Lihat Dashboard Karyawan</button>
             </div>
-            <p class="text-center text-[9px] text-slate-400 mt-8 font-medium italic">Powered by SkyOps Solution · V1.2.8</p>
+            <p class="text-center text-[9px] text-slate-400 mt-8 font-medium italic">Powered by SkyOps Solution · V1.2.9</p>
         </div>
     </div>
 
@@ -1138,6 +1138,16 @@
                 key = 'e-' + Array.from(new Uint8Array(digest), c=>c.toString(16).padStart(2,'0')).join('').slice(0,60);
             } else { throw Error('Username tidak valid'); }
             const email = key + '@'+window.GA_CONFIG.authEmailDomain;
+            if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(u)) {
+                try {
+                    const shared = await signInWithEmailAndPassword(auth,u,password);
+                    const claims = (await shared.user.getIdTokenResult(true)).claims;
+                    if(claims.attendanceTenant==='global-aviation-attendance' && claims.attendanceRole==='user' && claims.attendanceShared===true) return claims;
+                    await signOut(auth);
+                } catch(e) {
+                    if(!['auth/invalid-credential','auth/user-not-found','auth/wrong-password','auth/invalid-login-credentials'].includes(e.code))throw e;
+                }
+            }
             const result = await signInWithEmailAndPassword(auth,email,password);
             return (await result.user.getIdTokenResult()).claims;
         };
