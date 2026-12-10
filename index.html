@@ -149,7 +149,7 @@
                 <button type="button" onclick="gaDemoLogin('admin')" class="w-full ga-gold-button rounded-2xl py-4 font-bold">Lihat Panel Admin</button>
                 <button type="button" onclick="gaDemoLogin('user')" class="w-full ga-outline-button rounded-2xl py-4 font-bold">Lihat Dashboard Karyawan</button>
             </div>
-            <p class="text-center text-[9px] text-slate-400 mt-8 font-medium italic">Powered by SkyOps Solution · V1.2.11 · SSO 1.1</p>
+            <p class="text-center text-[9px] text-slate-400 mt-8 font-medium italic">Powered by SkyOps Solution · V1.2.12 · SSO 1.1</p>
         </div>
     </div>
 
@@ -191,7 +191,7 @@
                 <button onclick="setAdminTab('users')" id="admin-tab-users" class="admin-tab active whitespace-nowrap px-4 py-2 rounded-xl text-[10px] font-bold bg-white text-slate-500">KARYAWAN</button>
                 <button onclick="setAdminTab('all-logs')" id="admin-tab-all-logs" class="admin-tab whitespace-nowrap px-4 py-2 rounded-xl text-[10px] font-bold bg-white text-slate-500">RIWAYAT SEMUA</button>
                 <button onclick="setAdminTab('news')" id="admin-tab-news" class="admin-tab whitespace-nowrap px-4 py-2 rounded-xl text-[10px] font-bold bg-white text-slate-500">BERITA & INFO</button>
-                <button onclick="setAdminTab('links')" id="admin-tab-links" class="admin-tab whitespace-nowrap px-4 py-2 rounded-xl text-[10px] font-bold bg-white text-slate-500">LINK PERSONAL</button>
+
                 <button onclick="setAdminTab('worklists')" id="admin-tab-worklists" class="admin-tab whitespace-nowrap px-4 py-2 rounded-xl text-[10px] font-bold bg-white text-slate-500">LIST TUGAS</button>
                 <button onclick="setAdminTab('config')" id="admin-tab-config" class="admin-tab whitespace-nowrap px-4 py-2 rounded-xl text-[10px] font-bold bg-white text-slate-500">ATURAN WAKTU</button>
                 <button onclick="setAdminTab('company')" id="admin-tab-company" class="admin-tab whitespace-nowrap px-4 py-2 rounded-xl text-[10px] font-bold bg-white text-slate-500"><i class="fas fa-lock mr-1"></i> SUPER ADMIN</button>
@@ -295,31 +295,6 @@
                     </div>
                 </div>
                 <div id="admin-news-list" class="space-y-3 pb-10"></div>
-            </div>
-
-            
-            <div id="admin-section-links" class="hidden-element space-y-6">
-                <div class="bg-white p-6 rounded-[2rem] border border-slate-100 shadow-sm space-y-4">
-                    <h3 class="text-sm font-black text-slate-800 uppercase tracking-widest">Atur Link Personal</h3>
-                    <div class="space-y-3">
-                        <div>
-                            <label class="text-[9px] font-bold text-slate-400 uppercase ml-1">Pilih Karyawan</label>
-                            <select id="link-user-select" class="w-full p-3 bg-slate-50 rounded-xl text-xs font-bold border border-slate-100">
-                                <option value="">-- Pilih User --</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="text-[9px] font-bold text-slate-400 uppercase ml-1">Nama Menu</label>
-                            <input type="text" id="link-menu-name" class="w-full p-3 bg-slate-50 rounded-xl text-xs font-bold border border-slate-100" placeholder="Contoh: Personal Data">
-                        </div>
-                        <div>
-                            <label class="text-[9px] font-bold text-slate-400 uppercase ml-1">URL / Link CV</label>
-                            <textarea id="link-url-input" rows="3" class="w-full p-3 bg-slate-50 rounded-xl text-xs font-medium border border-slate-100" placeholder="Tempel link https://... disini"></textarea>
-                        </div>
-                        <button onclick="savePersonalLink()" class="w-full py-3 bg-blue-600 text-white rounded-xl text-[10px] font-black shadow-lg">SIMPAN LINK KE USER</button>
-                    </div>
-                </div>
-                <div id="admin-link-list" class="space-y-3 pb-10"></div>
             </div>
 
             
@@ -469,6 +444,18 @@
                     <button type="button" id="ga-leave-save" onclick="gaSaveLeave()" class="ga-gold-button w-full py-3 rounded-xl font-bold text-xs mt-3" disabled>Simpan Link Cuti</button>
                     <p id="ga-leave-status" class="ga-status" role="status">Menunggu sinkronisasi...</p>
                     <p class="ga-help">Kosongkan URL dan simpan untuk menonaktifkan link.</p>
+                </section>
+                <section class="ga-settings-card">
+                    <h3><i class="fas fa-link"></i> Link Personel</h3>
+                    <p class="ga-help">Buat menu tambahan untuk satu, beberapa atau seluruh karyawan. Menu muncul setelah Cuti.</p>
+                    <label class="ga-field-label" for="pl-name">Nama menu</label><input id="pl-name" class="ga-input" maxlength="80" placeholder="Contoh: CV Karyawan">
+                    <label class="ga-field-label" for="pl-url">URL HTTPS</label><input id="pl-url" class="ga-input" type="url" maxlength="2048" placeholder="https://...">
+                    <label class="ga-field-label" for="pl-scope">Penerima menu</label><select id="pl-scope" class="ga-input" onchange="plRenderRecipients()"><option value="all">Seluruh karyawan</option><option value="one">Satu karyawan</option><option value="selected">Beberapa karyawan</option></select>
+                    <div id="pl-recipient-box" class="hidden-element mt-2"><input id="pl-search" class="ga-input" placeholder="Cari nama karyawan" oninput="plRenderRecipients()"><div id="pl-recipients" class="max-h-52 overflow-y-auto space-y-2 mt-2"></div><p id="pl-count" class="ga-help"></p></div>
+                    <button id="pl-save" type="button" onclick="plSave()" class="ga-gold-button w-full py-3 rounded-xl font-bold text-xs mt-3" disabled>Tambah Menu</button>
+                    <button type="button" onclick="plReset()" class="ga-outline-button w-full py-2 rounded-xl text-xs mt-2">Batal / Menu Baru</button>
+                    <p id="pl-status" class="ga-status" role="status">Menunggu server...</p>
+                    <div id="pl-list" class="space-y-2 mt-3"></div>
                 </section>
                 <section class="ga-settings-card">
                     <h3><i class="fas fa-map-marker-alt"></i> GPS & Radius Kantor</h3>
@@ -634,13 +621,13 @@
                     </div>
                     <span class="font-bold text-slate-700">Cuti</span>
                 </button>
-                <button onclick="gaOpenHR()" class="flex flex-col items-center justify-center bg-white p-6 rounded-3xl shadow-sm border border-slate-100 hover:shadow-md transition-all"><div class="w-14 h-14 bg-blue-50 text-blue-600 rounded-2xl flex items-center justify-center mb-4"><i class="fas fa-id-card text-2xl"></i></div><span class="font-bold text-slate-700">HR & CV</span></button>
                 <button id="btn-open-personal" onclick="handlePersonalDataClick()" class="hidden-element flex flex-col items-center justify-center bg-white p-6 rounded-3xl shadow-sm border border-slate-100 hover:shadow-md transition-all active:scale-95 group">
                     <div class="w-14 h-14 bg-purple-50 text-purple-600 rounded-2xl flex items-center justify-center mb-4 group-hover:bg-purple-600 group-hover:text-white transition-all">
                         <i class="fas fa-id-card text-2xl"></i>
                     </div>
                     <span id="label-personal-data" class="font-bold text-slate-700 text-center text-xs">Personal Data</span>
                 </button>
+                <button onclick="gaOpenHR()" class="flex flex-col items-center justify-center bg-white p-6 rounded-3xl shadow-sm border border-slate-100 hover:shadow-md transition-all"><div class="w-14 h-14 bg-blue-50 text-blue-600 rounded-2xl flex items-center justify-center mb-4"><i class="fas fa-id-card text-2xl"></i></div><span class="font-bold text-slate-700">HR & CV</span></button>
             </div>
 
             <div id="form-container" class="hidden-element space-y-4 animate-fade">
@@ -1101,31 +1088,9 @@
     
     <script type="module" src="./ga-2-9b61029516a4398c.js"></script>
 <script src="./ga-3-6726074935046278.js"></script>
-    <script src="./ga-4-b51b7366482d6b29.js"></script>
+    <script src="./ga-4-01a6550e7f8f4f85.js"></script>
 
 <script src="./ga-5-ff6191b0f3985eef.js"></script>
-<script type="module">
-(()=>{
- const hr=new URL("https://newglobalaviation2026.github.io/HR-CV-Personel/cloud.html");let active=false,opening=false,cleanup=Promise.resolve();
- const notice=m=>typeof showCustomAlert==="function"?showCustomAlert(m):alert(m);
- window.gaOpenHR=async()=>{
-  if(opening||active)return;opening=true;await cleanup;
-  try{
-   const auth=window.fbAuth,user=auth?.currentUser;if(!user)throw Error("Sesi Absensi belum terverifikasi.");
-   const claims=(await user.getIdTokenResult()).claims;
-   if(claims.attendanceTenant!=="global-aviation-attendance"||!["admin","user"].includes(claims.attendanceRole))throw Error("Akun ini tidak memiliki akses HR.");
-   const {setPersistence,browserSessionPersistence}=await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js");
-   await setPersistence(auth,browserSessionPersistence);
-   if(auth.currentUser?.uid!==user.uid)throw Error("Sesi berubah.");
-   active=true;const url=new URL(hr);url.searchParams.set("attendance","1");window.openWebView(url.href,"HR & CV PERSONNEL");
-  }catch(e){notice(e.message)}finally{opening=false}
- };
- const close=window.closeWebView,logout=window.handleLogout;
- const reset=()=>{if(!active)return cleanup;active=false;cleanup=(async()=>{try{const {setPersistence,inMemoryPersistence}=await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js");await setPersistence(window.fbAuth,inMemoryPersistence)}catch(e){console.warn("HR session cleanup",e)}})();return cleanup;};
- window.closeWebView=function(){const result=close?.();void reset();return result};
- window.handleLogout=async function(){if(active)close?.();await reset();return logout?.()};
- window.addEventListener("message",e=>{const f=document.getElementById("external-frame");if(active&&e.origin===hr.origin&&e.source===f?.contentWindow&&e.data?.type==="GA_HR_CLOSE")window.closeWebView()});
-})();
-</script>
+<script type="module" src="./ga-6-953929adb3df3219.js"></script>
 </body>
 </html>
