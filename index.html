@@ -149,7 +149,7 @@
                 <button type="button" onclick="gaDemoLogin('admin')" class="w-full ga-gold-button rounded-2xl py-4 font-bold">Lihat Panel Admin</button>
                 <button type="button" onclick="gaDemoLogin('user')" class="w-full ga-outline-button rounded-2xl py-4 font-bold">Lihat Dashboard Karyawan</button>
             </div>
-            <p class="text-center text-[9px] text-slate-400 mt-8 font-medium italic">Powered by SkyOps Solution · V1.2.17 · SSO 1.1</p>
+            <p class="text-center text-[9px] text-slate-400 mt-8 font-medium italic">Powered by SkyOps Solution · V1.2.18 · SSO 1.1</p>
         </div>
     </div>
 
@@ -448,6 +448,18 @@
                 </section>
                 <section class="ga-settings-card">
                     <h3><i class="fas fa-id-card"></i> Integrasi HR &amp; CV Personel</h3>
+                    <p class="ga-help">Pasangkan akun Absensi dengan profil HR &amp; CV yang sudah dibuat. Pilih kedua nama, periksa identitas, lalu hubungkan.</p>
+                    <button type="button" class="ga-outline-button rounded-xl p-3 text-xs w-full" onclick="gaHRLinkLoad()">Muat Daftar Karyawan &amp; HR</button>
+                    <label class="ga-field-label">Karyawan Absensi</label><select id="hrlink-staff" class="ga-input" onchange="gaHRLinkSelect()"><option value="">Pilih karyawan</option></select>
+                    <label class="ga-field-label">Personel HR &amp; CV</label><select id="hrlink-person" class="ga-input" onchange="gaHRLinkPreview()"><option value="">Pilih personel</option></select>
+                    <p id="hrlink-info" class="ga-help whitespace-pre-line"></p>
+                    <label class="flex gap-2 text-xs mt-2"><input type="checkbox" id="hrlink-confirm"> Saya telah memeriksa bahwa kedua profil adalah orang yang sama.</label>
+                    <label class="ga-field-label">Password Super Admin</label><input id="hrlink-password" type="password" autocomplete="current-password" class="ga-input">
+                    <button type="button" id="hrlink-apply" disabled onclick="gaHRLinkApply(false)" class="ga-gold-button w-full py-3 rounded-xl font-bold text-xs mt-3">Hubungkan Akun</button>
+                    <button type="button" id="hrlink-remove" disabled onclick="gaHRLinkApply(true)" class="ga-outline-button rounded-xl p-3 text-xs w-full mt-2">Lepaskan Hubungan</button>
+                    <p id="hrlink-status" class="ga-status" role="status"></p>
+                    <div class="border-t mt-4 pt-3"><strong class="text-xs">Pengaturan Menu HR &amp; CV</strong></div>
+
                     <p class="ga-help">Hubungkan Absensi dengan HR &amp; CV Global Aviation melalui SSO yang sudah tersedia.</p>
                     <label class="ga-field-label" for="ga-hr-url">URL HR &amp; CV</label>
                     <input id="ga-hr-url" class="ga-input" type="url" autocomplete="off">
@@ -1106,7 +1118,7 @@
     
     <script type="module" src="./ga-2-9b61029516a4398c.js"></script>
 <script src="./ga-3-6726074935046278.js"></script>
-    <script src="./ga-4-a85d12335daaf57f.js"></script>
+    <script src="./ga-4-fdc74f14a9449bc3.js"></script>
 
 <script src="./ga-5-ff6191b0f3985eef.js"></script>
 <script type="module" src="./ga-6-4fdcb8bb0ef0466e.js"></script>
