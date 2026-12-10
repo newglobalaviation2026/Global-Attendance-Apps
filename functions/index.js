@@ -91,6 +91,8 @@ async function sharedAction(req,a,action,d){
  const release=await acquireAccountLock();
  try{
   const m=(await ref.get()).data();
+  const hrUid=m?.uid||'ga-'+employeeId;
+  check((await db.collection('hr_cv/data/personnel').where('ownerUid','==',hrUid).limit(1).get()).empty,'Lepaskan hubungan HR & CV terlebih dahulu');
   if(action==='sharedLink'){
    const {profile,email,old,target,staff}=await sharedCandidate(employeeId);
    check(d.email===email&&d.attendanceName===profile.name&&d.leaveName===(staff.Name||staff.Nama||''),'Data berubah, periksa kembali');
@@ -161,9 +163,48 @@ async function personalMenus(a,action,d){
   tx.set(catalog,{menus:next});tx.set(revision,{updated:require('node:crypto').randomUUID()});
  });return {ok:true};
 }
+// HR records retain their own data; only ownerUid is linked to the active attendance identity.
+async function hrIdentity(employeeId){
+ const profile=(await db.doc(base+'/users/'+employeeId).get()).data();
+ check(profile?.role==='user'&&String(profile.id)===employeeId,'Karyawan tidak ditemukan');
+ const link=(await sharedRef(employeeId).get()).data();
+ check(!link||link.state==='linked','Integrasi Cuti belum selesai');
+ const uid=link?link.uid:'ga-'+employeeId;
+ const user=await auth.getUser(uid),c=user.customClaims||{};
+ check(!user.disabled&&c.attendanceTenant===tenant&&c.attendanceRole==='user'&&c.attendanceId===employeeId&&!c.attendanceSuperAdmin,'Akun Absensi aktif tidak ditemukan');
+ return {uid,profile};
+}
+async function hrLinkAction(req,a,action,d){
+ await sharedOwner(req,a,action!=='hrLinkList');
+ const people=db.collection('hr_cv/data/personnel');
+ if(action==='hrLinkList'){
+  const [staff,records,links]=await Promise.all([db.collection(base+'/users').get(),people.get(),db.collection(base+'/sharedAccounts').get()]);
+  const shared=new Map(links.docs.map(x=>[x.id,x.data()]));
+  const rows=staff.docs.filter(x=>x.data().role==='user').map(x=>{const p=x.data(),l=shared.get(x.id);return {id:x.id,name:p.name||'',email:p.email||'',uid:l?.state==='linked'?l.uid:l?'':'ga-'+x.id};});
+  return {rows,people:records.docs.map(x=>{const p=x.data();return {key:x.id,id:p.id||'',name:p.name||'',email:p.email||'',ownerUid:p.ownerUid||''};})};
+ }
+ check(d.confirm===true,'Konfirmasi identitas diperlukan');
+ const employeeId=id(d.id),key=d.key;
+ check(typeof key==='string'&&key.length<=200&&key.length>0&&!key.includes('/')&&key!=='.'&&key!=='..','ID personel tidak valid');
+ const release=await acquireAccountLock();
+ try{
+  const {uid,profile}=await hrIdentity(employeeId),ref=people.doc(key);
+  await db.runTransaction(async tx=>{
+   const snap=await tx.get(ref),p=snap.data();
+   check(snap.exists&&p.name===d.hrName&&profile.name===d.attendanceName,'Data berubah, muat ulang');
+   if(action==='hrLinkRemove'){check(p.ownerUid===uid,'Profil bukan milik akun ini');tx.update(ref,{ownerUid:''});return;}
+   check(action==='hrLinkApply'&&(!p.ownerUid||p.ownerUid===uid),'Profil sudah terhubung ke akun lain');
+   const existing=await tx.get(people.where('ownerUid','==',uid));
+   check(existing.docs.every(x=>x.id===key),'Akun sudah memiliki profil HR lain');
+   tx.update(ref,{ownerUid:uid});
+  });
+  return {ok:true};
+ }finally{await release();}
+}
 exports.attendanceAccount=onCall(options,async req=>{
  const a=actor(req);
  const actionName=req.data?.action;
+ if(['hrLinkList','hrLinkApply','hrLinkRemove'].includes(actionName))return hrLinkAction(req,a,actionName,req.data?.data||{});
  if(['personalMenuList','personalMenuSave','personalMenuDelete'].includes(actionName))return personalMenus(a,actionName,req.data?.data||{});
  if(['sharedList','sharedCheck','sharedLink','sharedUnlink'].includes(actionName))return sharedAction(req,a,actionName,req.data?.data||{});
  if(['staffProfile','staffEmail','adminRecovery','adminPassword','adminResetLink'].includes(actionName)){
@@ -202,6 +243,7 @@ exports.attendanceAccount=onCall(options,async req=>{
   check(String(data.email||'').trim().toLowerCase()===shared.email&&data.username===old.username&&!data.password,'Email/username akun bersama tidak dapat diubah; gunakan reset password bersama.');
  }
  if(action==='delete'){
+  check((await db.collection('hr_cv/data/personnel').where('ownerUid','==',uid).limit(1).get()).empty,'Lepaskan hubungan HR & CV terlebih dahulu');
   check(old&&old.role==='user','Akun tidak ditemukan');await auth.deleteUser(uid).catch(e=>{if(e.code!=='auth/user-not-found')throw e});const batch=db.batch();batch.delete(ref);batch.delete(dir);await batch.commit();return {ok:true};
  }
  check(action==='save');const allowed=['id','name','dob','rank','jabatan','divisi','email','username','password','profilePic','signature','cvLink','cvMenuName','role'];
