@@ -122,9 +122,46 @@ async function acquireAccountLock(){
  return ()=>db.runTransaction(async tx=>{const s=await tx.get(lock);if(s.data()?.nonce===nonce)tx.delete(lock);});
 }
 
+// Private menu catalog: the callable returns only menus assigned to the authenticated employee.
+async function personalMenus(a,action,d){
+ const catalog=db.doc(base+'/privateMenus/catalog'), revision=db.doc(base+'/settings/personalMenuRevision');
+ if(action==='personalMenuList'){
+  if(a.role!=='user'&&!a.superAdmin)deny();
+  const snap=await catalog.get(), menus=snap.data()?.menus||[];
+  if(a.superAdmin){
+   const users=await db.collection(base+'/users').get();
+   return {menus,legacy:users.docs.filter(x=>x.data().cvLink).map(x=>({id:x.id,name:x.data().cvMenuName||'Personal Data',url:x.data().cvLink,scope:'selected',ids:[x.id]}))};
+  }
+  const p=(await db.doc(base+'/users/'+id(a.id)).get()).data();if(!p||p.role!=='user')deny();
+  return {menus:menus.filter(m=>m.scope==='all'||m.ids.includes(a.id)).map(({id,name,url})=>({id,name,url})),legacy:p.cvLink?{name:p.cvMenuName||'Personal Data',url:p.cvLink}:null};
+ }
+ if(!a.superAdmin)deny();
+ const live=await auth.getUser(a.uid);if(live.disabled||live.customClaims?.attendanceSuperAdmin!==true)deny();
+ const menuId=id(d.id);const legacy=!!d.legacy;
+ const deleting=action==='personalMenuDelete';
+ let menu;
+ if(!deleting){
+  check(str(d.name,80)&&d.name.trim()&&typeof d.url==='string'&&d.url.length<=2048);
+  let u;try{u=new URL(d.url);}catch{fail('URL HTTPS tidak valid');}
+  check(u.protocol==='https:'&&u.hostname&&!u.username&&!u.password);
+  check(['all','selected'].includes(d.scope)&&Array.isArray(d.ids)&&d.ids.length<=5000);
+  const ids=d.scope==='all'?[]:[...new Set(d.ids.map(id))];check(d.scope==='all'||ids.length>0);
+  if(ids.length){const matches=await db.getAll(...ids.map(x=>db.doc(base+'/users/'+x)));check(matches.every(x=>x.exists&&x.data().role==='user'),'Karyawan tidak ditemukan');}
+  menu={id:legacy?'menu-'+require('node:crypto').randomUUID():menuId,name:d.name.trim(),url:u.href,scope:d.scope,ids};
+ }
+ await db.runTransaction(async tx=>{
+  const snap=await tx.get(catalog), menus=snap.data()?.menus||[];
+  if(legacy){const ref=db.doc(base+'/users/'+menuId), old=await tx.get(ref);check(old.exists&&old.data().cvLink,'Link lama tidak ditemukan');tx.update(ref,{cvLink:'',cvMenuName:''});}
+  const next=legacy?menus.slice():menus.filter(m=>m.id!==menuId);
+  if(!deleting){const at=legacy?-1:menus.findIndex(m=>m.id===menuId);if(at>=0)next.splice(at,0,menu);else next.push(menu);}
+  check(next.length<=100&&Buffer.byteLength(JSON.stringify(next))<800000,'Batas kapasitas menu tercapai');
+  tx.set(catalog,{menus:next});tx.set(revision,{updated:require('node:crypto').randomUUID()});
+ });return {ok:true};
+}
 exports.attendanceAccount=onCall(options,async req=>{
  const a=actor(req);
  const actionName=req.data?.action;
+ if(['personalMenuList','personalMenuSave','personalMenuDelete'].includes(actionName))return personalMenus(a,actionName,req.data?.data||{});
  if(['sharedList','sharedCheck','sharedLink','sharedUnlink'].includes(actionName))return sharedAction(req,a,actionName,req.data?.data||{});
  if(['staffProfile','staffEmail','adminRecovery','adminPassword','adminResetLink'].includes(actionName)){
   if(a.role!=='admin')deny();
@@ -176,7 +213,7 @@ exports.attendanceAccount=onCall(options,async req=>{
  else if(existing){if(existing.customClaims?.attendanceSuperAdmin===true)deny();if(existing.customClaims?.attendanceTenant!==tenant && (existing.customClaims?.attendanceTenant || existing.email!==email || old))deny();await auth.updateUser(uid,{email,...(p?{password:p}:{})});if(p)await auth.revokeRefreshTokens(uid);}
  else {check(p,'Password diperlukan');await auth.createUser({uid,email,password:p});}
  if(!shared)await auth.setCustomUserClaims(uid,{attendanceTenant:tenant,attendanceRole:'user',attendanceId:id(data.id)});
- const profile={id:id(data.id),role:'user',name:data.name,rank:data.rank,jabatan:data.jabatan,divisi:data.divisi,username:data.username,email:data.email||'',dob:data.dob||'',profilePic:data.profilePic||null,signature:data.signature||'',cvLink:data.cvLink||'',cvMenuName:data.cvMenuName||''};
+ const profile={id:id(data.id),role:'user',name:data.name,rank:data.rank,jabatan:data.jabatan,divisi:data.divisi,username:data.username,email:data.email||'',dob:data.dob||'',profilePic:data.profilePic||null,signature:data.signature||'',cvLink:old?.cvLink||'',cvMenuName:old?.cvMenuName||''};
  const {name,rank,jabatan,divisi,dob,profilePic}=profile;
  const batch=db.batch();batch.set(ref,profile);batch.set(dir,{id:profile.id,name,rank,jabatan,divisi,dob,profilePic});await batch.commit();return {ok:true};
  }finally{await release();}
@@ -214,3 +251,4 @@ exports.attendanceWrite=onCall(options,async req=>{
  }else deny();
  await ref.set(d,{merge:c==='settings'&&!!merge});return {ok:true};
 });
+
