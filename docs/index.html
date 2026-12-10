@@ -3828,54 +3828,7 @@
                 html += '<tr><td>' + (i + 1) + '</td><td style="text-align:left">' + s.userName + '</td><td>' + (s.userDivision || '-') + '</td><td>' + (s.userPosition || '-') + '</td><td>' + dsIn + '</td><td>' + s.checkIn.time + '</td><td>' + dsOut + '</td><td>' + (s.checkOut ? s.checkOut.time : '-') + '</td><td>' + dur + '</td><td>' + s.workType + ' / ' + s.dutyAs + '</td><td class="remarks-cell">' + (s.checkOut ? s.checkOut.remarks : '-') + '</td></tr>';
             });
 
-            html += '</tbody></table><div class="footer-container"><div class="footer-box"><p style="visibility:hidden;">Dicetak pada: ...</p><p>Mengetahui,</p>' + employeeSignatureHtml + '<p><u><b>' + employeeName + '</b></u></p><p>Karyawan</p></div><div class="footer-box right"><p>Dicetak pada: ' + now.getDate() + ' ' + months[now.getMonth()] + ' ' + now.getFullYear() + ', pukul ' + now.toLocaleTimeString('id-ID').replace(/\./g, ':') + '</p><p>Penanggung Jawab,</p>' + hrdSignatureHtml + '<p><u><b>' + escapeReport(hrd.name||"____________________") + '</b></u></p><p>' + escapeReport(hrd.position) + '</p></div></div><!-- Insert immediately before closing body in the PRODUCTION Attendance HTML. -->
-<script>
-(() => {
-  const leaveURL=new URL('https://newglobalaviation2026.github.io/Leaves-Global-Aviation/');
-  let launch=null;
-  const notify=message=>typeof showCustomAlert==="function"?showCustomAlert(message):alert(message);
-  window.gaOpenLeaveSso=async function(){
-    const frame=document.getElementById('external-frame');
-    // Keep the Super Admin's enable/disable and alternate URL behavior.
-    let configured;
-    try{configured=new URL(window.GA_CONFIG.leaveUrl);}catch{return notify("Menu Cuti belum dihubungkan oleh admin.");}
-    const official=configured.origin===leaveURL.origin&&['/leaves-global-aviation/','/leaves-global-aviation','/leaves-global-aviation/index.html'].includes(configured.pathname.toLowerCase())&&!configured.username&&!configured.password;
-    if(!official)return notify("URL Cuti di pengaturan tidak sesuai dengan aplikasi resmi Global Aviation.");
-    if(window.GA_DEMO||!window.fbAuth?.currentUser||!frame)return notify("Sesi Absensi belum terverifikasi. Silakan keluar dan masuk kembali.");
-    const user=window.fbAuth.currentUser;
-    try{
-      const claims=(await user.getIdTokenResult()).claims;
-      if(claims.attendanceTenant!=='global-aviation-attendance'||claims.attendanceRole!=='user')return notify('SSO Cuti hanya tersedia untuk akun karyawan Absensi yang terverifikasi.');
-      // Allow SSO only to the known official Leave app, never to a configurable arbitrary URL.
-      const nonce=crypto.randomUUID();
-      launch={nonce,uid:user.uid,expires:Date.now()+120000,busy:false};
-      const url=new URL(leaveURL);url.searchParams.set('attendance_sso',nonce);
-      window.openWebView(url.href,'MENU CUTI');
-    }catch(e){if(typeof showCustomAlert==='function')showCustomAlert('Tidak dapat membuka Cuti: '+e.message);else alert('Tidak dapat membuka Cuti: '+e.message);}
-  };
-  window.addEventListener('message',async e=>{
-    const frame=document.getElementById('external-frame'), state=launch;
-    if(!state||!frame||e.origin!==leaveURL.origin||e.source!==frame.contentWindow||e.data?.nonce!==state.nonce)return;
-    if(e.data.type==='GA_LEAVE_CLOSE'){launch=null;window.closeWebView();return;}
-    if(e.data.type!=='GA_LEAVE_READY'||state.busy||Date.now()>state.expires||window.fbAuth?.currentUser?.uid!==state.uid)return;
-    state.busy=true;
-    try{
-      const {getFunctions,httpsCallable}=await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-functions.js');
-      const f=getFunctions(window.fbAuth.app,'asia-southeast2');
-      const result=await httpsCallable(f,'leaveSso')({});
-      if(launch!==state||window.fbAuth?.currentUser?.uid!==state.uid||frame.contentWindow!==e.source)return;
-      e.source.postMessage({type:'GA_LEAVE_TOKEN',nonce:state.nonce,token:result.data.token},leaveURL.origin);
-    }catch(err){
-      if(launch===state)e.source.postMessage({type:'GA_LEAVE_ERROR',nonce:state.nonce,message:err.message||'SSO gagal.'},leaveURL.origin);
-    }
-  });
-  const close=window.closeWebView;
-  window.closeWebView=function(){launch=null;return close?.();};
-  const logout=window.handleLogout;
-  window.handleLogout=function(){if(launch){launch=null;close?.();}return logout?.();};
-})();
-</script>
-</body></html>';
+            html += '</tbody></table><div class="footer-container"><div class="footer-box"><p style="visibility:hidden;">Dicetak pada: ...</p><p>Mengetahui,</p>' + employeeSignatureHtml + '<p><u><b>' + employeeName + '</b></u></p><p>Karyawan</p></div><div class="footer-box right"><p>Dicetak pada: ' + now.getDate() + ' ' + months[now.getMonth()] + ' ' + now.getFullYear() + ', pukul ' + now.toLocaleTimeString('id-ID').replace(/\./g, ':') + '</p><p>Penanggung Jawab,</p>' + hrdSignatureHtml + '<p><u><b>' + escapeReport(hrd.name||"____________________") + '</b></u></p><p>' + escapeReport(hrd.position) + '</p></div></div></body></html>';
             
             if(window.GA_DEMO) html=html.replace("<body>","<body><p style=\"text-align:center;color:#8b5e15;font-weight:bold\">SIMULASI — BUKAN LAPORAN RESMI</p>");
             printWin.document.write(html);
@@ -4318,5 +4271,52 @@
             }
         }, {once:true});
     </script>
+<!-- Insert immediately before closing body in the PRODUCTION Attendance HTML. -->
+<script>
+(() => {
+  const leaveURL=new URL('https://newglobalaviation2026.github.io/Leaves-Global-Aviation/');
+  let launch=null;
+  const notify=message=>typeof showCustomAlert==="function"?showCustomAlert(message):alert(message);
+  window.gaOpenLeaveSso=async function(){
+    const frame=document.getElementById('external-frame');
+    // Keep the Super Admin's enable/disable and alternate URL behavior.
+    let configured;
+    try{configured=new URL(window.GA_CONFIG.leaveUrl);}catch{return notify("Menu Cuti belum dihubungkan oleh admin.");}
+    const official=configured.origin===leaveURL.origin&&['/leaves-global-aviation/','/leaves-global-aviation','/leaves-global-aviation/index.html'].includes(configured.pathname.toLowerCase())&&!configured.username&&!configured.password;
+    if(!official)return notify("URL Cuti di pengaturan tidak sesuai dengan aplikasi resmi Global Aviation.");
+    if(window.GA_DEMO||!window.fbAuth?.currentUser||!frame)return notify("Sesi Absensi belum terverifikasi. Silakan keluar dan masuk kembali.");
+    const user=window.fbAuth.currentUser;
+    try{
+      const claims=(await user.getIdTokenResult()).claims;
+      if(claims.attendanceTenant!=='global-aviation-attendance'||claims.attendanceRole!=='user')return notify('SSO Cuti hanya tersedia untuk akun karyawan Absensi yang terverifikasi.');
+      // Allow SSO only to the known official Leave app, never to a configurable arbitrary URL.
+      const nonce=crypto.randomUUID();
+      launch={nonce,uid:user.uid,expires:Date.now()+120000,busy:false};
+      const url=new URL(leaveURL);url.searchParams.set('attendance_sso',nonce);
+      window.openWebView(url.href,'MENU CUTI');
+    }catch(e){if(typeof showCustomAlert==='function')showCustomAlert('Tidak dapat membuka Cuti: '+e.message);else alert('Tidak dapat membuka Cuti: '+e.message);}
+  };
+  window.addEventListener('message',async e=>{
+    const frame=document.getElementById('external-frame'), state=launch;
+    if(!state||!frame||e.origin!==leaveURL.origin||e.source!==frame.contentWindow||e.data?.nonce!==state.nonce)return;
+    if(e.data.type==='GA_LEAVE_CLOSE'){launch=null;window.closeWebView();return;}
+    if(e.data.type!=='GA_LEAVE_READY'||state.busy||Date.now()>state.expires||window.fbAuth?.currentUser?.uid!==state.uid)return;
+    state.busy=true;
+    try{
+      const {getFunctions,httpsCallable}=await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-functions.js');
+      const f=getFunctions(window.fbAuth.app,'asia-southeast2');
+      const result=await httpsCallable(f,'leaveSso')({});
+      if(launch!==state||window.fbAuth?.currentUser?.uid!==state.uid||frame.contentWindow!==e.source)return;
+      e.source.postMessage({type:'GA_LEAVE_TOKEN',nonce:state.nonce,token:result.data.token},leaveURL.origin);
+    }catch(err){
+      if(launch===state)e.source.postMessage({type:'GA_LEAVE_ERROR',nonce:state.nonce,message:err.message||'SSO gagal.'},leaveURL.origin);
+    }
+  });
+  const close=window.closeWebView;
+  window.closeWebView=function(){launch=null;return close?.();};
+  const logout=window.handleLogout;
+  window.handleLogout=function(){if(launch){launch=null;close?.();}return logout?.();};
+})();
+</script>
 </body>
 </html>
