@@ -149,7 +149,7 @@
                 <button type="button" onclick="gaDemoLogin('admin')" class="w-full ga-gold-button rounded-2xl py-4 font-bold">Lihat Panel Admin</button>
                 <button type="button" onclick="gaDemoLogin('user')" class="w-full ga-outline-button rounded-2xl py-4 font-bold">Lihat Dashboard Karyawan</button>
             </div>
-            <p class="text-center text-[9px] text-slate-400 mt-8 font-medium italic">Powered by SkyOps Solution · V1.2.18 · SSO 1.1</p>
+            <p class="text-center text-[9px] text-slate-400 mt-8 font-medium italic">Powered by SkyOps Solution · V1.2.19 · SSO 1.1</p>
         </div>
     </div>
 
@@ -420,12 +420,12 @@
                 <section class="ga-settings-card">
                     <h3><i class="fas fa-link"></i> Sinkronisasi Akun Cuti</h3>
                     <p class="ga-help">Khusus Super Admin. Hanya karyawan biasa; akun Head Department dan pengelola tidak dapat dihubungkan.</p>
-                    <button type="button" class="ga-outline-button rounded-xl p-3 text-xs w-full" onclick="gaSharedLoad()">Muat / Refresh Status Akun</button>
+                    <div id="ga-shared-list" class="max-h-52 overflow-y-auto rounded-xl border border-slate-200 p-2 text-xs" aria-live="polite">Memuat otomatis...</div>
                     <label class="ga-field-label" for="ga-shared-select">Pilih karyawan</label>
-                    <select id="ga-shared-select" class="ga-input" onchange="gaSharedCheck()"><option value="">Muat daftar terlebih dahulu</option></select>
+                    <select id="ga-shared-select" class="ga-input" onchange="gaSharedCheck()"><option value="">Pilih karyawan</option></select>
                     <p id="ga-shared-info" class="ga-help whitespace-pre-line"></p>
                     <div id="ga-shared-controls" class="hidden-element">
-                        <label class="ga-field-label"><input type="checkbox" id="ga-shared-confirm"> Saya memastikan identitas sama dan bukan Head Department / pengelola (termasuk akun lain).</label>
+                        <label class="ga-field-label"><input type="checkbox" id="ga-shared-confirm"> Saya memastikan identitas sama dan bukan Head Department / pengelola. Menghubungkan akan menonaktifkan login Absensi lama.</label>
                         <label class="ga-field-label" for="ga-shared-ownerpass">Password Super Admin</label>
                         <input id="ga-shared-ownerpass" class="ga-input" type="password" autocomplete="current-password">
                         <div id="ga-shared-unlink-fields" class="hidden-element">
@@ -449,7 +449,7 @@
                 <section class="ga-settings-card">
                     <h3><i class="fas fa-id-card"></i> Integrasi HR &amp; CV Personel</h3>
                     <p class="ga-help">Pasangkan akun Absensi dengan profil HR &amp; CV yang sudah dibuat. Pilih kedua nama, periksa identitas, lalu hubungkan.</p>
-                    <button type="button" class="ga-outline-button rounded-xl p-3 text-xs w-full" onclick="gaHRLinkLoad()">Muat Daftar Karyawan &amp; HR</button>
+                    <div id="hrlink-list" class="max-h-52 overflow-y-auto rounded-xl border border-slate-200 p-2 text-xs" aria-live="polite">Memuat otomatis...</div>
                     <label class="ga-field-label">Karyawan Absensi</label><select id="hrlink-staff" class="ga-input" onchange="gaHRLinkSelect()"><option value="">Pilih karyawan</option></select>
                     <label class="ga-field-label">Personel HR &amp; CV</label><select id="hrlink-person" class="ga-input" onchange="gaHRLinkPreview()"><option value="">Pilih personel</option></select>
                     <p id="hrlink-info" class="ga-help whitespace-pre-line"></p>
@@ -1118,7 +1118,7 @@
     
     <script type="module" src="./ga-2-9b61029516a4398c.js"></script>
 <script src="./ga-3-6726074935046278.js"></script>
-    <script src="./ga-4-fdc74f14a9449bc3.js"></script>
+    <script src="./ga-4-b372996555d33f22.js"></script>
 
 <script src="./ga-5-ff6191b0f3985eef.js"></script>
 <script type="module" src="./ga-6-4fdcb8bb0ef0466e.js"></script>
