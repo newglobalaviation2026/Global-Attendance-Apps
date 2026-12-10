@@ -168,10 +168,11 @@ async function hrIdentity(employeeId){
  const profile=(await db.doc(base+'/users/'+employeeId).get()).data();
  check(profile?.role==='user'&&String(profile.id)===employeeId,'Karyawan tidak ditemukan');
  const link=(await sharedRef(employeeId).get()).data();
- check(!link||link.state==='linked','Integrasi Cuti belum selesai');
+ check(!link||!link.state||link.state==='linked','Integrasi Cuti belum selesai');
  const uid=link?link.uid:'ga-'+employeeId;
  const user=await auth.getUser(uid),c=user.customClaims||{};
  check(!user.disabled&&c.attendanceTenant===tenant&&c.attendanceRole==='user'&&c.attendanceId===employeeId&&!c.attendanceSuperAdmin,'Akun Absensi aktif tidak ditemukan');
+ if(link){check(link.legacyUid==='ga-'+employeeId&&c.attendanceShared===true&&user.email===link.email&&await ordinaryLeave(uid,link.email),'Akun Cuti bersama tidak valid');const legacy=await auth.getUser(link.legacyUid);check(legacy.disabled,'Akun Absensi lama belum dinonaktifkan');}
  return {uid,profile};
 }
 async function hrLinkAction(req,a,action,d){
@@ -180,7 +181,7 @@ async function hrLinkAction(req,a,action,d){
  if(action==='hrLinkList'){
   const [staff,records,links]=await Promise.all([db.collection(base+'/users').get(),people.get(),db.collection(base+'/sharedAccounts').get()]);
   const shared=new Map(links.docs.map(x=>[x.id,x.data()]));
-  const rows=staff.docs.filter(x=>x.data().role==='user').map(x=>{const p=x.data(),l=shared.get(x.id);return {id:x.id,name:p.name||'',email:p.email||'',uid:l?.state==='linked'?l.uid:l?'':'ga-'+x.id};});
+  const rows=staff.docs.filter(x=>x.data().role==='user').map(x=>{const p=x.data(),l=shared.get(x.id);return {id:x.id,name:p.name||'',email:p.email||'',uid:l?(!l.state||l.state==='linked'?l.uid:''):'ga-'+x.id};});
   return {rows,people:records.docs.map(x=>{const p=x.data();return {key:x.id,id:p.id||'',name:p.name||'',email:p.email||'',ownerUid:p.ownerUid||''};})};
  }
  check(d.confirm===true,'Konfirmasi identitas diperlukan');
