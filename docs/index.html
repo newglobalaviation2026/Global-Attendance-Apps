@@ -149,7 +149,7 @@
                 <button type="button" onclick="gaDemoLogin('admin')" class="w-full ga-gold-button rounded-2xl py-4 font-bold">Lihat Panel Admin</button>
                 <button type="button" onclick="gaDemoLogin('user')" class="w-full ga-outline-button rounded-2xl py-4 font-bold">Lihat Dashboard Karyawan</button>
             </div>
-            <p class="text-center text-[9px] text-slate-400 mt-8 font-medium italic">Powered by SkyOps Solution · V1.2.13 · SSO 1.1</p>
+            <p class="text-center text-[9px] text-slate-400 mt-8 font-medium italic">Powered by SkyOps Solution · V1.2.14 · SSO 1.1</p>
         </div>
     </div>
 
@@ -450,6 +450,12 @@
                     <p class="ga-help">Buat menu tambahan untuk satu, beberapa atau seluruh karyawan. Menu muncul setelah Cuti.</p>
                     <label class="ga-field-label" for="pl-name">Nama menu</label><input id="pl-name" class="ga-input" maxlength="80" placeholder="Contoh: CV Karyawan">
                     <label class="ga-field-label" for="pl-url">URL HTTPS</label><input id="pl-url" class="ga-input" type="url" maxlength="2048" placeholder="https://...">
+                    <label class="ga-field-label">Ikon menu</label>
+                    <div id="pl-icon-preview" class="flex items-center gap-3 rounded-xl bg-slate-50 p-3 text-xs font-bold"><div id="pl-icon-sample" class="w-12 h-12 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center"></div><span>Preview ikon</span></div>
+                    <div id="pl-icons" class="grid grid-cols-4 gap-2 mt-2"></div>
+                    <label class="ga-field-label" for="pl-icon-upload">Upload ikon sendiri (PNG, JPG, WEBP)</label>
+                    <input type="file" id="pl-icon-upload" class="ga-input" accept="image/png,image/jpeg,image/webp" onchange="plUploadIcon(event)" disabled>
+                    <p id="pl-icon-status" class="ga-help"></p>
                     <label class="ga-field-label" for="pl-scope">Penerima menu</label><select id="pl-scope" class="ga-input" onchange="plRenderRecipients()"><option value="all">Seluruh karyawan</option><option value="one">Satu karyawan</option><option value="selected">Beberapa karyawan</option></select>
                     <div id="pl-recipient-box" class="hidden-element mt-2"><input id="pl-search" class="ga-input" placeholder="Cari nama karyawan" oninput="plRenderRecipients()"><div id="pl-recipients" class="max-h-52 overflow-y-auto space-y-2 mt-2"></div><p id="pl-count" class="ga-help"></p></div>
                     <button id="pl-save" type="button" onclick="plSave()" class="ga-gold-button w-full py-3 rounded-xl font-bold text-xs mt-3" disabled>Tambah Menu</button>
@@ -1088,7 +1094,7 @@
     
     <script type="module" src="./ga-2-9b61029516a4398c.js"></script>
 <script src="./ga-3-6726074935046278.js"></script>
-    <script src="./ga-4-0967256886846702.js"></script>
+    <script src="./ga-4-c21ddf1c943167fe.js"></script>
 
 <script src="./ga-5-ff6191b0f3985eef.js"></script>
 <script type="module" src="./ga-6-953929adb3df3219.js"></script>
