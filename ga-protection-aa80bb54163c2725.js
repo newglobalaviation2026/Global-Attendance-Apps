@@ -1,0 +1,1 @@
+(()=>{document.addEventListener('keydown',e=>{const k=e.key.toLowerCase();if((e.ctrlKey||e.metaKey)&&k==='u'||k==='f12'||(e.ctrlKey||e.metaKey)&&e.shiftKey&&['i','j','c'].includes(k)){e.preventDefault();}},true);document.addEventListener('contextmenu',e=>{if(!e.target.closest('input,textarea,select,[contenteditable],a'))e.preventDefault();});})();
