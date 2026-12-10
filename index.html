@@ -27,8 +27,8 @@
     };
     window.GA_DEMO = window.GA_CONFIG.demoMode === true;
     function openGALeave() {
-        if (window.GA_CONFIG.leaveUrl && !window.GA_DEMO) window.open(window.GA_CONFIG.leaveUrl, "_blank", "noopener,noreferrer");
-        else showCustomAlert("Menu cuti Global Aviation belum dihubungkan.");
+        if (typeof window.gaOpenLeaveSso === "function") return window.gaOpenLeaveSso();
+        showCustomAlert("Integrasi Cuti belum siap. Muat ulang aplikasi Absensi.");
     }
 </script>
     <link rel="manifest" id="pwa-manifest" href="./manifest.webmanifest">
@@ -164,7 +164,7 @@
                 <button type="button" onclick="gaDemoLogin('admin')" class="w-full ga-gold-button rounded-2xl py-4 font-bold">Lihat Panel Admin</button>
                 <button type="button" onclick="gaDemoLogin('user')" class="w-full ga-outline-button rounded-2xl py-4 font-bold">Lihat Dashboard Karyawan</button>
             </div>
-            <p class="text-center text-[9px] text-slate-400 mt-8 font-medium italic">Powered by SkyOps Solution · V1.2.10</p>
+            <p class="text-center text-[9px] text-slate-400 mt-8 font-medium italic">Powered by SkyOps Solution · V1.2.10 · SSO 1.1</p>
         </div>
     </div>
 
@@ -4272,22 +4272,23 @@
         }, {once:true});
     </script>
 <!-- Insert immediately before closing body in the PRODUCTION Attendance HTML. -->
-<script type="module">
+<script>
 (() => {
   const leaveURL=new URL('https://newglobalaviation2026.github.io/Leaves-Global-Aviation/');
   let launch=null;
-  const original=window.openGALeave;
-  window.openGALeave=async function(){
+  const notify=message=>typeof showCustomAlert==="function"?showCustomAlert(message):alert(message);
+  window.gaOpenLeaveSso=async function(){
     const frame=document.getElementById('external-frame');
     // Keep the Super Admin's enable/disable and alternate URL behavior.
     let configured;
-    try{configured=new URL(window.GA_CONFIG.leaveUrl);}catch{return original?.();}
-    const official=configured.origin===leaveURL.origin&&['/Leaves-Global-Aviation/','/Leaves-Global-Aviation','/Leaves-Global-Aviation/index.html'].includes(configured.pathname)&&!configured.username&&!configured.password;
-    if(!official||window.GA_DEMO||!window.fbAuth?.currentUser||!frame)return original?.();
+    try{configured=new URL(window.GA_CONFIG.leaveUrl);}catch{return notify("Menu Cuti belum dihubungkan oleh admin.");}
+    const official=configured.origin===leaveURL.origin&&['/leaves-global-aviation/','/leaves-global-aviation','/leaves-global-aviation/index.html'].includes(configured.pathname.toLowerCase())&&!configured.username&&!configured.password;
+    if(!official)return notify("URL Cuti di pengaturan tidak sesuai dengan aplikasi resmi Global Aviation.");
+    if(window.GA_DEMO||!window.fbAuth?.currentUser||!frame)return notify("Sesi Absensi belum terverifikasi. Silakan keluar dan masuk kembali.");
     const user=window.fbAuth.currentUser;
     try{
       const claims=(await user.getIdTokenResult()).claims;
-      if(claims.attendanceTenant!=='global-aviation-attendance'||claims.attendanceRole!=='user')return original?.();
+      if(claims.attendanceTenant!=='global-aviation-attendance'||claims.attendanceRole!=='user')return notify('SSO Cuti hanya tersedia untuk akun karyawan Absensi yang terverifikasi.');
       // Allow SSO only to the known official Leave app, never to a configurable arbitrary URL.
       const nonce=crypto.randomUUID();
       launch={nonce,uid:user.uid,expires:Date.now()+120000,busy:false};
