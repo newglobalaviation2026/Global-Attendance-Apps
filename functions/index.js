@@ -123,6 +123,8 @@ async function acquireAccountLock(){
 }
 
 // Private menu catalog: the callable returns only menus assigned to the authenticated employee.
+const personalIconNames=new Set(["id-card", "file-alt", "folder-open", "graduation-cap", "chart-line", "calendar-alt", "clipboard-list", "book", "plane", "helicopter", "building", "users", "briefcase", "wallet", "clock", "shield-alt", "link", "globe", "cogs", "envelope", "user-tie", "tasks", "cloud", "file-pdf"]);
+function personalIcon(v){if(v==null)return null;check(typeof v==="string"&&v.length<=6000&&(personalIconNames.has(v)||/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(v)),"Ikon menu tidak valid");return v;}
 async function personalMenus(a,action,d){
  const catalog=db.doc(base+'/privateMenus/catalog'), revision=db.doc(base+'/settings/personalMenuRevision');
  if(action==='personalMenuList'){
@@ -130,10 +132,10 @@ async function personalMenus(a,action,d){
   const snap=await catalog.get(), menus=snap.data()?.menus||[];
   if(a.superAdmin){
    const users=await db.collection(base+'/users').get();
-   return {menus,legacy:users.docs.filter(x=>x.data().cvLink).map(x=>({id:x.id,name:x.data().cvMenuName||'Personal Data',url:x.data().cvLink,scope:'selected',ids:[x.id]}))};
+   return {iconSupport:true,menus,legacy:users.docs.filter(x=>x.data().cvLink).map(x=>({id:x.id,name:x.data().cvMenuName||'Personal Data',url:x.data().cvLink,scope:'selected',ids:[x.id]}))};
   }
   const p=(await db.doc(base+'/users/'+id(a.id)).get()).data();if(!p||p.role!=='user')deny();
-  return {menus:menus.filter(m=>m.scope==='all'||m.ids.includes(a.id)).map(({id,name,url})=>({id,name,url})),legacy:p.cvLink?{name:p.cvMenuName||'Personal Data',url:p.cvLink}:null};
+  return {iconSupport:true,menus:menus.filter(m=>m.scope==='all'||m.ids.includes(a.id)).map(({id,name,url,icon})=>({id,name,url,icon:icon||"id-card"})),legacy:p.cvLink?{name:p.cvMenuName||'Personal Data',url:p.cvLink}:null};
  }
  if(!a.superAdmin)deny();
  const live=await auth.getUser(a.uid);if(live.disabled||live.customClaims?.attendanceSuperAdmin!==true)deny();
@@ -147,13 +149,14 @@ async function personalMenus(a,action,d){
   check(['all','selected'].includes(d.scope)&&Array.isArray(d.ids)&&d.ids.length<=5000);
   const ids=d.scope==='all'?[]:[...new Set(d.ids.map(id))];check(d.scope==='all'||ids.length>0);
   if(ids.length){const matches=await db.getAll(...ids.map(x=>db.doc(base+'/users/'+x)));check(matches.every(x=>x.exists&&x.data().role==='user'),'Karyawan tidak ditemukan');}
-  menu={id:legacy?'menu-'+require('node:crypto').randomUUID():menuId,name:d.name.trim(),url:u.href,scope:d.scope,ids};
+  const icon=personalIcon(d.icon);
+  menu={id:legacy?'menu-'+require('node:crypto').randomUUID():menuId,name:d.name.trim(),url:u.href,scope:d.scope,ids,...(icon?{icon}:{})};
  }
  await db.runTransaction(async tx=>{
   const snap=await tx.get(catalog), menus=snap.data()?.menus||[];
   if(legacy){const ref=db.doc(base+'/users/'+menuId), old=await tx.get(ref);check(old.exists&&old.data().cvLink,'Link lama tidak ditemukan');tx.update(ref,{cvLink:'',cvMenuName:''});}
   const next=legacy?menus.slice():menus.filter(m=>m.id!==menuId);
-  if(!deleting){const at=legacy?-1:menus.findIndex(m=>m.id===menuId);if(at>=0)next.splice(at,0,menu);else next.push(menu);}
+  if(!deleting){const at=legacy?-1:menus.findIndex(m=>m.id===menuId);if(at>=0){if(!menu.icon&&menus[at].icon)menu.icon=menus[at].icon;next.splice(at,0,menu);}else next.push(menu);}
   check(next.length<=100&&Buffer.byteLength(JSON.stringify(next))<800000,'Batas kapasitas menu tercapai');
   tx.set(catalog,{menus:next});tx.set(revision,{updated:require('node:crypto').randomUUID()});
  });return {ok:true};
