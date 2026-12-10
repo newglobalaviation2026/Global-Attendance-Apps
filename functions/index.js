@@ -48,9 +48,84 @@ exports.attendanceEmployeeReset=onCall({...options,maxInstances:3,timeoutSeconds
  }catch(err){console.error('Native reset lookup failed',String(err.code||'unknown'));}
  return {ok:true};
 });
+// Only the verified owner can inspect or change shared-employee mappings.
+async function sharedOwner(req,a,write=false){
+ if(!a.superAdmin)deny();
+ const u=await auth.getUser(a.uid),c=u.customClaims||{};
+ if(u.disabled||u.email!==alias('superadmin')||c.attendanceTenant!==tenant||c.attendanceRole!=='admin'||c.attendanceSuperAdmin!==true)deny();
+ if(write&&(!Number.isFinite(req.auth.token.auth_time)||Date.now()/1000-req.auth.token.auth_time>300))throw new HttpsError('failed-precondition','Konfirmasi password Super Admin terlebih dahulu');
+}
+async function sharedCandidate(employeeId){
+ const profile=(await db.doc(base+'/users/'+employeeId).get()).data();
+ check(profile?.role==='user'&&String(profile.id)===employeeId,'Profil karyawan tidak ditemukan');
+ const email=String(profile.email||'').trim().toLowerCase();
+ check(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)&&!email.endsWith('.invalid'),'Email aktif belum diisi');
+ const old=await auth.getUser('ga-'+employeeId),c=old.customClaims||{};
+ check(old.email===alias(profile.username)&&c.attendanceTenant===tenant&&c.attendanceRole==='user'&&c.attendanceId===employeeId&&!c.attendanceSuperAdmin,'Identitas Absensi tidak sesuai');
+ const target=await auth.getUserByEmail(email).catch(e=>{if(e.code==='auth/user-not-found')fail('Email belum terdaftar di Cuti');throw e});
+ const t=target.customClaims||{};
+ check(target.uid!==old.uid&&!target.disabled&&!t.attendanceSuperAdmin&&(!t.attendanceTenant||(t.attendanceTenant===tenant&&t.attendanceRole==='user'&&t.attendanceId===employeeId&&t.attendanceShared===true)),'Akun memiliki hak akses lain atau tidak aktif');
+ check(await ordinaryLeave(target.uid,email),'Hanya karyawan biasa Cuti yang dapat dihubungkan');
+ for(const collection of ['heads','admins','superadmins']){
+  const s=await db.collection(leaveBase+'/'+collection).where('Email','==',email).limit(1).get();
+  check(s.empty,'Akun pengelola tidak dapat dihubungkan');
+ }
+ const staff=(await db.doc(leaveBase+'/users/'+target.uid).get()).data();
+ return {profile,email,old,target,staff};
+}
+async function sharedAction(req,a,action,d){
+ await sharedOwner(req,a,['sharedLink','sharedUnlink'].includes(action));
+ if(action==='sharedList'){
+  const [users,links]=await Promise.all([db.collection(base+'/users').get(),db.collection(base+'/sharedAccounts').get()]);
+  const map=new Map(links.docs.map(x=>[x.id,x.data()]));
+  return {rows:users.docs.filter(x=>x.data().role==='user').map(x=>({id:x.id,name:x.data().name||'',email:x.data().email||'',username:x.data().username||'',status:map.has(x.id)?(map.get(x.id).state||'linked'):'unlinked'}))};
+ }
+ const employeeId=id(d.id),ref=sharedRef(employeeId);
+ if(action==='sharedCheck'){
+  const m=(await ref.get()).data();
+  if(m&&m.state!=='linking')return {linked:true,email:m.email,status:m.state||'linked'};
+  const {profile,email,staff}=await sharedCandidate(employeeId);
+  return {linked:false,email,attendanceName:profile.name||'',leaveName:staff.Name||staff.Nama||'',leavePosition:staff.Position||staff.Jabatan||'',status:m?'linking':'unlinked'};
+ }
+ check(d.confirm===true,'Konfirmasi identitas diperlukan');
+ const release=await acquireAccountLock();
+ try{
+  const m=(await ref.get()).data();
+  if(action==='sharedLink'){
+   const {profile,email,old,target,staff}=await sharedCandidate(employeeId);
+   check(d.email===email&&d.attendanceName===profile.name&&d.leaveName===(staff.Name||staff.Nama||''),'Data berubah, periksa kembali');
+   check(!m||(m.uid===target.uid&&m.email===email&&m.legacyUid===old.uid&&m.state==='linking'),'Akun sudah terhubung atau proses lain belum selesai');
+   await ref.set({uid:target.uid,email,legacyUid:old.uid,state:'linking'});
+   await auth.setCustomUserClaims(target.uid,{...target.customClaims,attendanceTenant:tenant,attendanceRole:'user',attendanceId:employeeId,attendanceShared:true});
+   await auth.updateUser(old.uid,{disabled:true});
+   await auth.revokeRefreshTokens(old.uid);
+   await ref.update({state:'linked'});
+   return {ok:true};
+  }
+  check(action==='sharedUnlink'&&m&&m.legacyUid==='ga-'+employeeId,'Akun belum terhubung');
+  check(typeof d.password==='string'&&d.password.length>=12&&d.password.length<=128,'Password Absensi baru minimal 12 karakter');
+  const old=await auth.getUser(m.legacyUid),c=old.customClaims||{};
+  check(c.attendanceTenant===tenant&&c.attendanceRole==='user'&&c.attendanceId===employeeId&&!c.attendanceSuperAdmin,'Identitas Absensi tidak sesuai');
+  const target=await auth.getUser(m.uid),t={...target.customClaims};
+  check(target.email===m.email&&target.uid!==old.uid&&!t.attendanceSuperAdmin,'Identitas Cuti tidak sesuai');
+  check((t.attendanceTenant===tenant&&t.attendanceRole==='user'&&t.attendanceId===employeeId&&t.attendanceShared===true)||(m.state==='unlinking'&&!t.attendanceTenant),'Hak akses berubah; hubungi pengelola Firebase');
+  await ref.update({state:'unlinking'});
+  for(const k of ['attendanceTenant','attendanceRole','attendanceId','attendanceShared'])delete t[k];
+  await auth.setCustomUserClaims(target.uid,t);await auth.revokeRefreshTokens(target.uid);
+  await auth.updateUser(old.uid,{password:d.password,disabled:false});await auth.revokeRefreshTokens(old.uid);
+  await ref.delete();return {ok:true};
+ }finally{await release();}
+}
+async function acquireAccountLock(){
+ const lock=db.doc(base+'/sharedLocks/accountOperations'),nonce=require('node:crypto').randomUUID();
+ await db.runTransaction(async tx=>{const s=await tx.get(lock);if(s.exists&&s.data().until>Date.now())throw new HttpsError('aborted','Proses akun lain sedang berjalan. Coba kembali.');tx.set(lock,{nonce,until:Date.now()+180000});});
+ return ()=>db.runTransaction(async tx=>{const s=await tx.get(lock);if(s.data()?.nonce===nonce)tx.delete(lock);});
+}
+
 exports.attendanceAccount=onCall(options,async req=>{
  const a=actor(req);
  const actionName=req.data?.action;
+ if(['sharedList','sharedCheck','sharedLink','sharedUnlink'].includes(actionName))return sharedAction(req,a,actionName,req.data?.data||{});
  if(['staffProfile','staffEmail','adminRecovery','adminPassword','adminResetLink'].includes(actionName)){
   if(a.role!=='admin')deny();
   const d=req.data?.data||{};
@@ -78,6 +153,8 @@ exports.attendanceAccount=onCall(options,async req=>{
  }
  if(a.role!=='admin')deny();
  const {action,data}=req.data||{};check(obj(data));const uid='ga-'+id(data.id),ref=db.doc(base+'/users/'+id(data.id)),dir=db.doc(base+'/directory/'+id(data.id));
+ const release=await acquireAccountLock();
+ try{
  const old=(await ref.get()).data(), shared=(await sharedRef(data.id).get()).data();
  if(shared){
   if(action==='delete')throw new HttpsError('failed-precondition','Akun terhubung Cuti. Lepaskan akses Absensi melalui pengelola Firebase terlebih dahulu.');
@@ -102,6 +179,7 @@ exports.attendanceAccount=onCall(options,async req=>{
  const profile={id:id(data.id),role:'user',name:data.name,rank:data.rank,jabatan:data.jabatan,divisi:data.divisi,username:data.username,email:data.email||'',dob:data.dob||'',profilePic:data.profilePic||null,signature:data.signature||'',cvLink:data.cvLink||'',cvMenuName:data.cvMenuName||''};
  const {name,rank,jabatan,divisi,dob,profilePic}=profile;
  const batch=db.batch();batch.set(ref,profile);batch.set(dir,{id:profile.id,name,rank,jabatan,divisi,dob,profilePic});await batch.commit();return {ok:true};
+ }finally{await release();}
 });
 const coord=p=>obj(p)&&Number.isFinite(p.lat)&&Math.abs(p.lat)<=90&&Number.isFinite(p.lng)&&Math.abs(p.lng)<=180;
 const distance=(a,b)=>{const r=Math.PI/180,dlat=(b.lat-a.lat)*r,dlng=(b.lng-a.lng)*r;const h=Math.sin(dlat/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dlng/2)**2;return 6371000*2*Math.asin(Math.sqrt(Math.min(1,h)))};

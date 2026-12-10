@@ -164,7 +164,7 @@
                 <button type="button" onclick="gaDemoLogin('admin')" class="w-full ga-gold-button rounded-2xl py-4 font-bold">Lihat Panel Admin</button>
                 <button type="button" onclick="gaDemoLogin('user')" class="w-full ga-outline-button rounded-2xl py-4 font-bold">Lihat Dashboard Karyawan</button>
             </div>
-            <p class="text-center text-[9px] text-slate-400 mt-8 font-medium italic">Powered by SkyOps Solution · V1.2.9</p>
+            <p class="text-center text-[9px] text-slate-400 mt-8 font-medium italic">Powered by SkyOps Solution · V1.2.10</p>
         </div>
     </div>
 
@@ -456,6 +456,26 @@
                     <p id="ga-hrd-status" class="ga-status" role="status"></p>
                 </section>
                 <section class="ga-settings-card"><h3><i class="fas fa-user-shield"></i> Akun Administrator</h3><p class="ga-help">Username: admin. Password lama tidak dapat ditampilkan. Hanya Super Admin dapat mereset akun ini.</p><label class="ga-field-label">Email pemulihan admin</label><p id="ga-admin-email" class="text-xs">Belum dimuat</p><button type="button" class="ga-outline-button rounded-xl p-2 text-xs" onclick="gaLoadAdminRecovery()">Muat data admin</button><label class="ga-field-label">Password baru admin</label><div class="flex gap-2"><input id="ga-admin-new" type="password" autocomplete="new-password" class="ga-input flex-1 min-w-0" placeholder="Minimal 12 karakter"><button type="button" class="ga-outline-button px-3 rounded-xl" aria-label="Tampilkan atau sembunyikan password" onclick="const e=document.getElementById('ga-admin-new');e.type=e.type==='password'?'text':'password'"><i class="fas fa-eye"></i></button></div><div class="flex flex-wrap gap-2 mt-3"><button type="button" class="ga-gold-button rounded-xl p-3 text-xs" onclick="gaAdminRecovery(true)">Ubah Password Admin</button><button type="button" class="ga-outline-button rounded-xl p-3 text-xs" onclick="gaAdminRecovery(false)">Siapkan Link Reset</button></div><a id="ga-admin-mail" class="hidden-element ga-outline-button rounded-xl p-3 text-xs block mt-2" href="#">Buka Email &amp; Kirim Link Reset</a><p id="ga-admin-recovery-status" class="ga-status" role="status"></p></section>
+                <section class="ga-settings-card">
+                    <h3><i class="fas fa-link"></i> Sinkronisasi Akun Cuti</h3>
+                    <p class="ga-help">Khusus Super Admin. Hanya karyawan biasa; akun Head Department dan pengelola tidak dapat dihubungkan.</p>
+                    <button type="button" class="ga-outline-button rounded-xl p-3 text-xs w-full" onclick="gaSharedLoad()">Muat / Refresh Status Akun</button>
+                    <label class="ga-field-label" for="ga-shared-select">Pilih karyawan</label>
+                    <select id="ga-shared-select" class="ga-input" onchange="gaSharedCheck()"><option value="">Muat daftar terlebih dahulu</option></select>
+                    <p id="ga-shared-info" class="ga-help whitespace-pre-line"></p>
+                    <div id="ga-shared-controls" class="hidden-element">
+                        <label class="ga-field-label"><input type="checkbox" id="ga-shared-confirm"> Saya memastikan identitas sama dan bukan Head Department / pengelola (termasuk akun lain).</label>
+                        <label class="ga-field-label" for="ga-shared-ownerpass">Password Super Admin</label>
+                        <input id="ga-shared-ownerpass" class="ga-input" type="password" autocomplete="current-password">
+                        <div id="ga-shared-unlink-fields" class="hidden-element">
+                           <label class="ga-field-label" for="ga-shared-newpass">Password Absensi baru (minimal 12 karakter)</label>
+                           <input id="ga-shared-newpass" class="ga-input" type="password" autocomplete="new-password">
+                           <p class="ga-help">Password Cuti tetap sama. Akun Absensi lama diaktifkan kembali dengan password baru.</p>
+                        </div>
+                        <button type="button" id="ga-shared-submit" class="ga-gold-button w-full py-3 rounded-xl font-bold text-xs mt-3" onclick="gaSharedApply()" disabled>Hubungkan Akun</button>
+                    </div>
+                    <p id="ga-shared-status" class="ga-status" role="status"></p>
+                </section>
                 <section class="ga-settings-card">
                     <h3><i class="fas fa-calendar-check"></i> Integrasi Aplikasi Cuti</h3>
                     <p class="ga-help">Link ini berlaku untuk seluruh karyawan. Tombol Cuti membuka aplikasi pada tab baru.</p>
@@ -1573,7 +1593,7 @@
             } finally {clearTimeout(slowTimer); btn.disabled=false; btn.removeAttribute('aria-busy'); document.getElementById('login-spinner').classList.add('hidden-element'); document.getElementById('login-text').textContent=timedOut?'MUAT ULANG':'LOG IN'; document.getElementById('login-password').value=''; if(timedOut){btn.type='button';btn.onclick=()=>location.reload();}}
         };
         window.handleLogout = function() {
-            clearMedia(); users=[]; window.fbLogout().catch(console.error);
+            gaSharedClear();clearMedia(); users=[]; window.fbLogout().catch(console.error);
             for(const id of ['ga-admin-new','ga-current-password','my-profile-password','ga-profile-email'])document.getElementById(id).value='';
             const resetMail=document.getElementById('ga-admin-mail');resetMail.removeAttribute('href');resetMail.classList.add('hidden-element');
             document.getElementById('ga-admin-email').textContent='Belum dimuat';gaStatus('ga-admin-recovery-status','');
@@ -4024,6 +4044,65 @@
             try{const result=await gaMakeIcon(brand,192);if(epoch===gaPreviewEpoch)document.getElementById('ga-preview-pwa').src=result;}catch(error){console.warn(error);}
         }
         function gaStatus(id,message,err=false){const e=document.getElementById(id);if(e){e.textContent=message;e.style.color=err?'#b91c1c':'#74601d';}}
+        let gaSharedRows=[],gaSharedSelected=null,gaSharedEpoch=0,gaSharedBusy=false;
+        const gaSharedEl=id=>document.getElementById('ga-shared-'+id);
+        function gaSharedClear(){
+            gaSharedEpoch++;gaSharedSelected=null;gaSharedRows=[];gaSharedBusy=false;
+            gaSharedEl('select').replaceChildren(new Option('Muat daftar terlebih dahulu',''));
+            gaSharedEl('info').textContent='';gaSharedEl('controls').classList.add('hidden-element');
+            gaSharedEl('ownerpass').value='';gaSharedEl('newpass').value='';gaSharedEl('confirm').checked=false;gaSharedEl('submit').disabled=true;gaStatus('ga-shared-status','');
+        }
+        window.gaSharedLoad=async()=>{
+            if(!gaIsSuperAdmin()||gaSharedBusy)return;
+            gaSharedClear();const epoch=gaSharedEpoch;
+            gaStatus('ga-shared-status','Memuat daftar...');
+            try{
+                const r=await window.fbAccount('sharedList',{});if(epoch!==gaSharedEpoch||!gaIsSuperAdmin())return;
+                gaSharedRows=r.data.rows||[];
+                const select=gaSharedEl('select');select.replaceChildren(new Option('Pilih karyawan',''));
+                for(const row of gaSharedRows.sort((a,b)=>a.name.localeCompare(b.name))){
+                    const status=row.status==='linked'?'Terhubung':row.status==='unlinked'?'Belum terhubung':'Proses tertunda';
+                    select.add(new Option(row.name+' — '+status,row.id));
+                }
+                gaStatus('ga-shared-status',gaSharedRows.length+' akun · '+gaSharedRows.filter(x=>x.status==='linked').length+' terhubung');
+            }catch(e){if(epoch===gaSharedEpoch)gaStatus('ga-shared-status',e.message,true);}
+        };
+        window.gaSharedCheck=async()=>{
+            if(!gaIsSuperAdmin()||gaSharedBusy)return;
+            const id=gaSharedEl('select').value,epoch=++gaSharedEpoch;
+            gaSharedSelected=null;gaSharedEl('controls').classList.add('hidden-element');gaSharedEl('submit').disabled=true;
+            gaSharedEl('confirm').checked=false;gaSharedEl('ownerpass').value='';gaSharedEl('newpass').value='';gaSharedEl('info').textContent='';
+            if(!id)return;
+            gaStatus('ga-shared-status','Memeriksa akun...');
+            try{
+                const r=await window.fbAccount('sharedCheck',{id});if(epoch!==gaSharedEpoch||!gaIsSuperAdmin())return;
+                const d=r.data;gaSharedSelected={id,...d};
+                gaSharedEl('info').textContent=d.linked?'Terhubung: '+d.email+'\nStatus: '+d.status:'Absensi: '+d.attendanceName+'\nCuti: '+d.leaveName+'\nJabatan: '+d.leavePosition+'\nEmail: '+d.email;
+                gaSharedEl('controls').classList.remove('hidden-element');
+                gaSharedEl('unlink-fields').classList.toggle('hidden-element',!d.linked);
+                gaSharedEl('submit').textContent=d.linked?'Putuskan Integrasi':'Hubungkan Akun';gaSharedEl('submit').disabled=false;
+                gaStatus('ga-shared-status','Periksa identitas sebelum melanjutkan.');
+            }catch(e){if(epoch===gaSharedEpoch)gaStatus('ga-shared-status',e.message,true);}
+        };
+        window.gaSharedApply=async()=>{
+            if(!gaIsSuperAdmin()||gaSharedBusy||!gaSharedSelected)return;
+            const d=gaSharedSelected,p=gaSharedEl('ownerpass'),newpass=gaSharedEl('newpass'),btn=gaSharedEl('submit');
+            if(!gaSharedEl('confirm').checked||!p.value){gaStatus('ga-shared-status','Centang konfirmasi dan masukkan password Super Admin.',true);return;}
+            if(d.linked&&newpass.value.length<12){gaStatus('ga-shared-status','Password Absensi baru minimal 12 karakter.',true);return;}
+            if(!confirm(d.linked?'Putuskan integrasi akun ini? Password Cuti tidak berubah.':'Hubungkan akun ini? Login Absensi lama akan dinonaktifkan.'))return;
+            gaSharedBusy=true;btn.disabled=true;gaSharedEl('select').disabled=true;
+            const epoch=gaSharedEpoch;
+            try{
+                await window.fbReauth(p.value);
+                if(epoch!==gaSharedEpoch||!gaIsSuperAdmin())return;
+                await window.fbAccount(d.linked?'sharedUnlink':'sharedLink',{id:d.id,email:d.email,attendanceName:d.attendanceName||'',leaveName:d.leaveName||'',confirm:true,...(d.linked?{password:newpass.value}:{})});
+                if(epoch!==gaSharedEpoch||!gaIsSuperAdmin())return;
+                gaSharedBusy=false;await gaSharedLoad();
+                gaStatus('ga-shared-status',d.linked?'Integrasi berhasil diputus.':'Akun berhasil dihubungkan.');
+            }catch(e){if(epoch===gaSharedEpoch)gaStatus('ga-shared-status','Gagal: '+e.message,true);}
+            finally{p.value='';newpass.value='';gaSharedBusy=false;gaSharedEl('select').disabled=false;btn.disabled=!gaSharedSelected;}
+        };
+
         function gaIsSuperAdmin(){return currentUser?.role==='admin'&&currentUser.superAdmin===true;}
         const gaHRDRef=()=>window.fbDoc(window.fbDb,'artifacts',window.fbAppId,'public','data','reportSettings','hrd');
         const gaHRDDefault=()=>({name:'',position:'HRD / Penanggung Jawab',signature:''});
