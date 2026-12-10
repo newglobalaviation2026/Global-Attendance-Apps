@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Global Aviation | Attendance System</title>
     <meta name="theme-color" content="#0f172a">
+    <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="GA Attendance">
@@ -16,9 +17,9 @@
 <script>
     // Global Aviation configuration: do not insert credentials from another company.
     window.GA_CONFIG = {
-        demoMode: true,
+        demoMode: false,
         namespace: "global-aviation-attendance",
-        firebase: { apiKey: "", authDomain: "", projectId: "", storageBucket: "", messagingSenderId: "", appId: "" },
+        firebase: {"apiKey": "AIzaSyDiSjYP1qJ3V4hzdgi6j569N2qJJCIMGlc", "authDomain": "e-project-aviation.firebaseapp.com", "projectId": "e-project-aviation", "storageBucket": "e-project-aviation.firebasestorage.app", "messagingSenderId": "1088018913837", "appId": "1:1088018913837:web:35a66b75f0f870c7de76a4", "measurementId": "G-KSJRNGL13G"},
         authEmailDomain: "attendance.global-aviation.invalid",
         functionsRegion: "asia-southeast2",
         officePoints: [], // [{lat: ..., lng: ..., radius: ...}] radius in metres
@@ -26,11 +27,11 @@
     };
     window.GA_DEMO = window.GA_CONFIG.demoMode === true;
     function openGALeave() {
-        if (window.GA_CONFIG.leaveUrl && !window.GA_DEMO) openWebView(window.GA_CONFIG.leaveUrl, "MENU CUTI");
+        if (window.GA_CONFIG.leaveUrl && !window.GA_DEMO) window.open(window.GA_CONFIG.leaveUrl, "_blank", "noopener,noreferrer");
         else showCustomAlert("Menu cuti Global Aviation belum dihubungkan.");
     }
 </script>
-    <link rel="manifest" id="pwa-manifest">
+    <link rel="manifest" id="pwa-manifest" href="./manifest.webmanifest">
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -141,6 +142,7 @@
                     Username atau password salah!
                 </div>
                 
+                <div class="text-right"><button type="button" id="ga-forgot-open" class="text-xs font-bold text-blue-600" onclick="gaToggleForgot(true)">Forgot Password?</button></div>
                 <!-- TOMBOL LOGIN DENGAN LOADING STATE -->
                 <button id="btn-login" type="submit" class="w-full py-4 bg-blue-600 text-white rounded-2xl font-black shadow-xl shadow-blue-900/20 transition-all active:scale-95 flex items-center justify-center gap-2 btn-disabled">
                     <i id="login-spinner" class="fas fa-circle-notch fa-spin text-lg"></i>
@@ -148,12 +150,21 @@
                 </button>
                 
             </form>
+            <form id="ga-forgot-form" class="hidden-element space-y-3 mt-4 border border-slate-100 rounded-2xl p-4 bg-slate-50" onsubmit="gaEmployeeForgot(event)">
+                <h3 class="font-black text-slate-800 text-sm">Reset Password Karyawan</h3>
+                <p class="text-xs text-slate-500">Khusus karyawan yang akun Absensi dan Cuti sudah terhubung. Gunakan email Cuti terdaftar.</p>
+                <label for="ga-forgot-email" class="text-xs font-bold text-slate-600">Email terdaftar</label>
+                <input id="ga-forgot-email" type="email" required maxlength="254" autocomplete="email" class="ga-input" placeholder="nama@email.com">
+                <button id="ga-forgot-send" type="submit" class="ga-gold-button w-full py-3 rounded-xl text-xs font-bold">Kirim Link Reset</button>
+                <p id="ga-forgot-status" role="status" aria-live="polite" class="text-xs text-slate-600"></p>
+                <button type="button" onclick="gaToggleForgot(false)" class="w-full text-xs text-slate-500 font-bold">Kembali ke Login</button>
+            </form>
             <div id="ga-demo-login" class="hidden-element space-y-3">
                 <div class="ga-preview-note"><strong>PREVIEW MODE</strong><p>Data contoh saja · Tidak terhubung ke database.</p></div>
                 <button type="button" onclick="gaDemoLogin('admin')" class="w-full ga-gold-button rounded-2xl py-4 font-bold">Lihat Panel Admin</button>
                 <button type="button" onclick="gaDemoLogin('user')" class="w-full ga-outline-button rounded-2xl py-4 font-bold">Lihat Dashboard Karyawan</button>
             </div>
-            <p class="text-center text-[9px] text-slate-400 mt-8 font-medium italic">Powered by SkyOps Solution · V1.1</p>
+            <p class="text-center text-[9px] text-slate-400 mt-8 font-medium italic">Powered by SkyOps Solution · V1.2.10</p>
         </div>
     </div>
 
@@ -198,7 +209,7 @@
                 <button onclick="setAdminTab('links')" id="admin-tab-links" class="admin-tab whitespace-nowrap px-4 py-2 rounded-xl text-[10px] font-bold bg-white text-slate-500">LINK PERSONAL</button>
                 <button onclick="setAdminTab('worklists')" id="admin-tab-worklists" class="admin-tab whitespace-nowrap px-4 py-2 rounded-xl text-[10px] font-bold bg-white text-slate-500">LIST TUGAS</button>
                 <button onclick="setAdminTab('config')" id="admin-tab-config" class="admin-tab whitespace-nowrap px-4 py-2 rounded-xl text-[10px] font-bold bg-white text-slate-500">ATURAN WAKTU</button>
-                <button onclick="setAdminTab('company')" id="admin-tab-company" class="admin-tab whitespace-nowrap px-4 py-2 rounded-xl text-[10px] font-bold bg-white text-slate-500"><i class="fas fa-building mr-1"></i> PERUSAHAAN</button>
+                <button onclick="setAdminTab('company')" id="admin-tab-company" class="admin-tab whitespace-nowrap px-4 py-2 rounded-xl text-[10px] font-bold bg-white text-slate-500"><i class="fas fa-lock mr-1"></i> SUPER ADMIN</button>
                 <button onclick="setAdminTab('backup')" id="admin-tab-backup" class="admin-tab whitespace-nowrap px-4 py-2 rounded-xl text-[10px] font-bold bg-white text-slate-500">BACKUP DATA</button>
             </div>
 
@@ -406,7 +417,7 @@
                 <div class="rounded-[2rem] gradient-bg p-5 text-white shadow-lg">
                     <div class="flex items-center gap-3">
                         <i class="fas fa-building text-xl" style="color:#e8c47c"></i>
-                        <div><h3 class="text-base font-black">Pengaturan Perusahaan</h3><p class="text-xs opacity-75 mt-1">Identitas visual & lokasi absensi</p></div>
+                        <div><h3 class="text-base font-black">Super Admin</h3><p class="text-xs opacity-75 mt-1">Pengaturan eksklusif pemilik aplikasi</p></div>
                     </div>
                     <p id="ga-company-mode" class="text-[10px] mt-3 opacity-80"></p>
                 </div>
@@ -429,6 +440,50 @@
                     </div>
                     <p id="ga-logo-status" class="ga-status" role="status"></p>
                     <p class="ga-help">Ikon PWA yang sudah terpasang bergantung pada browser; bila belum berubah, pasang ulang setelah pembaruan.</p>
+                </section>
+                <section class="ga-settings-card">
+                    <h3><i class="fas fa-file-signature"></i> Penanggung Jawab / HRD</h3>
+                    <p class="ga-help">Nama, jabatan dan tanda tangan otomatis ditampilkan pada bagian kanan bawah PDF laporan absensi.</p>
+                    <label class="ga-field-label" for="ga-hrd-name">Nama lengkap</label>
+                    <input id="ga-hrd-name" class="ga-input" maxlength="150" placeholder="Nama penanggung jawab">
+                    <label class="ga-field-label" for="ga-hrd-position">Jabatan</label>
+                    <input id="ga-hrd-position" class="ga-input" maxlength="150" placeholder="HRD / Penanggung Jawab">
+                    <label class="ga-field-label" for="ga-hrd-file">Upload tanda tangan (opsional)</label>
+                    <input id="ga-hrd-file" class="ga-input" type="file" accept="image/png,image/jpeg,image/webp" onchange="gaUploadHRD(event)">
+                    <div id="ga-hrd-preview-wrap" class="hidden-element mt-3 bg-white border rounded-xl p-3 text-center"><img id="ga-hrd-preview" alt="Preview tanda tangan HRD" class="mx-auto max-h-24 object-contain"></div>
+                    <button type="button" onclick="gaRemoveHRDSignature()" class="mt-2 text-xs text-red-600 font-bold">Hapus tanda tangan</button>
+                    <button type="button" id="ga-hrd-save" onclick="gaSaveHRD()" class="ga-gold-button w-full py-3 rounded-xl font-bold text-xs mt-3" disabled>Simpan Penanggung Jawab</button>
+                    <p id="ga-hrd-status" class="ga-status" role="status"></p>
+                </section>
+                <section class="ga-settings-card"><h3><i class="fas fa-user-shield"></i> Akun Administrator</h3><p class="ga-help">Username: admin. Password lama tidak dapat ditampilkan. Hanya Super Admin dapat mereset akun ini.</p><label class="ga-field-label">Email pemulihan admin</label><p id="ga-admin-email" class="text-xs">Belum dimuat</p><button type="button" class="ga-outline-button rounded-xl p-2 text-xs" onclick="gaLoadAdminRecovery()">Muat data admin</button><label class="ga-field-label">Password baru admin</label><div class="flex gap-2"><input id="ga-admin-new" type="password" autocomplete="new-password" class="ga-input flex-1 min-w-0" placeholder="Minimal 12 karakter"><button type="button" class="ga-outline-button px-3 rounded-xl" aria-label="Tampilkan atau sembunyikan password" onclick="const e=document.getElementById('ga-admin-new');e.type=e.type==='password'?'text':'password'"><i class="fas fa-eye"></i></button></div><div class="flex flex-wrap gap-2 mt-3"><button type="button" class="ga-gold-button rounded-xl p-3 text-xs" onclick="gaAdminRecovery(true)">Ubah Password Admin</button><button type="button" class="ga-outline-button rounded-xl p-3 text-xs" onclick="gaAdminRecovery(false)">Siapkan Link Reset</button></div><a id="ga-admin-mail" class="hidden-element ga-outline-button rounded-xl p-3 text-xs block mt-2" href="#">Buka Email &amp; Kirim Link Reset</a><p id="ga-admin-recovery-status" class="ga-status" role="status"></p></section>
+                <section class="ga-settings-card">
+                    <h3><i class="fas fa-link"></i> Sinkronisasi Akun Cuti</h3>
+                    <p class="ga-help">Khusus Super Admin. Hanya karyawan biasa; akun Head Department dan pengelola tidak dapat dihubungkan.</p>
+                    <button type="button" class="ga-outline-button rounded-xl p-3 text-xs w-full" onclick="gaSharedLoad()">Muat / Refresh Status Akun</button>
+                    <label class="ga-field-label" for="ga-shared-select">Pilih karyawan</label>
+                    <select id="ga-shared-select" class="ga-input" onchange="gaSharedCheck()"><option value="">Muat daftar terlebih dahulu</option></select>
+                    <p id="ga-shared-info" class="ga-help whitespace-pre-line"></p>
+                    <div id="ga-shared-controls" class="hidden-element">
+                        <label class="ga-field-label"><input type="checkbox" id="ga-shared-confirm"> Saya memastikan identitas sama dan bukan Head Department / pengelola (termasuk akun lain).</label>
+                        <label class="ga-field-label" for="ga-shared-ownerpass">Password Super Admin</label>
+                        <input id="ga-shared-ownerpass" class="ga-input" type="password" autocomplete="current-password">
+                        <div id="ga-shared-unlink-fields" class="hidden-element">
+                           <label class="ga-field-label" for="ga-shared-newpass">Password Absensi baru (minimal 12 karakter)</label>
+                           <input id="ga-shared-newpass" class="ga-input" type="password" autocomplete="new-password">
+                           <p class="ga-help">Password Cuti tetap sama. Akun Absensi lama diaktifkan kembali dengan password baru.</p>
+                        </div>
+                        <button type="button" id="ga-shared-submit" class="ga-gold-button w-full py-3 rounded-xl font-bold text-xs mt-3" onclick="gaSharedApply()" disabled>Hubungkan Akun</button>
+                    </div>
+                    <p id="ga-shared-status" class="ga-status" role="status"></p>
+                </section>
+                <section class="ga-settings-card">
+                    <h3><i class="fas fa-calendar-check"></i> Integrasi Aplikasi Cuti</h3>
+                    <p class="ga-help">Link ini berlaku untuk seluruh karyawan. Tombol Cuti membuka aplikasi pada tab baru.</p>
+                    <label class="ga-field-label" for="ga-leave-url">URL aplikasi cuti (HTTPS)</label>
+                    <input id="ga-leave-url" type="url" class="ga-input" maxlength="2048" placeholder="https://..." autocomplete="off">
+                    <button type="button" id="ga-leave-save" onclick="gaSaveLeave()" class="ga-gold-button w-full py-3 rounded-xl font-bold text-xs mt-3" disabled>Simpan Link Cuti</button>
+                    <p id="ga-leave-status" class="ga-status" role="status">Menunggu sinkronisasi...</p>
+                    <p class="ga-help">Kosongkan URL dan simpan untuk menonaktifkan link.</p>
                 </section>
                 <section class="ga-settings-card">
                     <h3><i class="fas fa-map-marker-alt"></i> GPS & Radius Kantor</h3>
@@ -827,7 +882,7 @@
                 </div>
                 <div class="bg-slate-50 p-4 rounded-2xl border border-slate-100">
                     <p class="text-[8px] font-black text-slate-400 uppercase mb-1">Email</p>
-                    <p id="my-profile-email" class="text-xs font-bold text-slate-700">-</p>
+                    <p id="my-profile-email" class="text-xs font-bold text-slate-700">-</p><input id="ga-profile-email" type="email" class="ga-input hidden-element" placeholder="Email aktif" maxlength="254">
                 </div>
                 <div class="bg-slate-50 p-4 rounded-2xl border border-slate-100">
                     <p class="text-[8px] font-black text-slate-400 uppercase mb-1">Tanggal Lahir</p>
@@ -839,7 +894,7 @@
                 </div>
                 <div class="pt-4 border-t border-slate-100">
                     <label class="text-[10px] font-black text-blue-600 uppercase mb-2 block">Ubah Password</label>
-                    <input type="password" autocomplete="new-password" id="my-profile-password" class="w-full p-4 bg-blue-50 border border-blue-100 rounded-2xl outline-none text-sm font-bold text-slate-800 focus:ring-2 focus:ring-blue-500" placeholder="Password Baru">
+                    <p class="ga-help">Password lama tidak dapat ditampilkan. Masukkan password saat ini untuk konfirmasi.</p><label class="ga-field-label">Password saat ini</label><div class="flex gap-2"><input id="ga-current-password" type="password" autocomplete="current-password" class="ga-input flex-1 min-w-0" placeholder="Password saat ini"><button type="button" class="ga-outline-button px-3 rounded-xl" aria-label="Tampilkan atau sembunyikan password" onclick="const e=document.getElementById('ga-current-password');e.type=e.type==='password'?'text':'password'"><i class="fas fa-eye"></i></button></div><label class="ga-field-label">Password baru (opsional)</label><div class="flex gap-2"><input id="my-profile-password" type="password" autocomplete="new-password" class="ga-input flex-1 min-w-0" placeholder="Password baru"><button type="button" class="ga-outline-button px-3 rounded-xl" aria-label="Tampilkan atau sembunyikan password" onclick="const e=document.getElementById('my-profile-password');e.type=e.type==='password'?'text':'password'"><i class="fas fa-eye"></i></button></div>
                 </div>
                 <button onclick="saveMyPassword()" class="w-full py-4 gradient-bg text-white rounded-2xl font-black shadow-lg mt-6 active:scale-95 transition-all">SIMPAN PERUBAHAN</button>
             </div>
@@ -912,8 +967,11 @@
                     </div>
                 </div>
                 <div>
-                    <label class="text-[10px] font-bold text-slate-400 uppercase mb-2 block">URL Tanda Tangan (Opsional)</label>
-                    <input type="url" id="reg-signature" oninput="handleSignatureUrl(this)" class="w-full p-4 bg-slate-50 rounded-2xl outline-none text-sm font-bold border border-slate-100" placeholder="Tempel link Google Drive gambar tanda tangan...">
+                    <label class="text-[10px] font-bold text-slate-400 uppercase mb-2 block">Upload Tanda Tangan (Opsional)</label>
+                    <input type="file" id="reg-signature" accept="image/png,image/jpeg,image/webp" onchange="handleSignatureUpload(this)" class="w-full p-4 bg-slate-50 rounded-2xl outline-none text-sm font-bold border border-slate-100">
+                    <p class="text-[10px] text-slate-500 mt-1">PNG, JPG atau WEBP. Maksimal 5 MB. PNG transparan disarankan.</p>
+                    <p id="signature-upload-status" class="text-xs mt-2 text-slate-500" aria-live="polite"></p>
+                    <button type="button" id="signature-remove" onclick="removeSignature()" class="hidden-element text-xs text-red-600 font-bold mt-2">Hapus tanda tangan</button>
                     <div id="signature-preview-container" class="mt-3 hidden-element border-2 border-dashed border-slate-200 rounded-2xl p-2 bg-slate-50 flex justify-center">
                         <img id="signature-preview" class="max-h-24 object-contain">
                     </div>
@@ -1043,14 +1101,25 @@
         </div>
     </div>
 
+    <div id="ga-install-modal" role="dialog" aria-modal="true" aria-labelledby="ga-install-title" class="hidden-element fixed inset-0 z-[600] flex items-center justify-center p-5 bg-slate-900/70 backdrop-blur-sm">
+        <section class="bg-white rounded-[2rem] p-6 max-w-sm w-full shadow-2xl text-center">
+            <img data-company-logo data-company-logo-frame src="./icon-192.png" alt="Global Aviation" class="w-24 h-24 mx-auto object-contain rounded-2xl mb-4">
+            <h2 id="ga-install-title" class="font-black text-slate-900 text-lg">Install GA Attendance</h2>
+            <p class="text-sm text-slate-500 mt-2">Akses absensi langsung dari layar utama perangkat, dengan tampilan aplikasi penuh.</p>
+            <p id="ga-install-help" class="text-xs text-slate-600 mt-4 bg-slate-50 rounded-xl p-3"></p>
+            <button type="button" id="ga-install-now" onclick="gaInstallNow()" class="ga-gold-button w-full py-3 rounded-xl font-bold text-sm mt-4">Install Aplikasi</button>
+            <button type="button" onclick="gaDismissInstall()" class="w-full py-3 text-xs text-slate-500 font-bold mt-2">Nanti saja</button>
+        </section>
+    </div>
+
     <!-- FIREBASE INITIALIZATION MODULE -->
     <script type="module">
         if (!window.GA_DEMO && window.GA_CONFIG.firebase.projectId && window.GA_CONFIG.firebase.apiKey) {
           try {
 
         const { initializeApp } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js");
-        const { initializeAuth, signInWithEmailAndPassword, signOut, updatePassword, inMemoryPersistence } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js");
-        const { getFirestore, getDoc, doc, setDoc, deleteDoc, onSnapshot, collection, query, where, getDocs } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js");
+        const { initializeAuth, signInWithEmailAndPassword, signOut, updatePassword, reauthenticateWithCredential, EmailAuthProvider, inMemoryPersistence } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js");
+        const { getFirestore, getDoc, getDocFromServer, doc, setDoc, deleteDoc, onSnapshot, collection, query, where, getDocs } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js");
         const { getStorage, ref, uploadBytes, getBlob } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-storage.js");
         const { getFunctions, httpsCallable } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-functions.js");
         const appId = window.GA_CONFIG.namespace;
@@ -1062,8 +1131,9 @@
         window.fbAuth = auth;
         window.fbAppId = appId;
         window.fbDoc = doc;
-        window.fbSetDoc = setDoc;
-        window.fbDeleteDoc = deleteDoc;
+        window.fbSetDoc = (target,data,options) => httpsCallable(fn,'attendanceWrite')({path:target.path,data,merge:!!options?.merge});
+        window.fbDeleteDoc = target => httpsCallable(fn,'attendanceWrite')({path:target.path,remove:true});
+        
         window.fbCollection = collection;
         window.fbOnSnapshot = onSnapshot;
         window.fbQuery = query;
@@ -1071,6 +1141,7 @@
         window.fbGetDocs = getDocs;
         const storage = getStorage(app), fn = getFunctions(app, window.GA_CONFIG.functionsRegion);
         window.fbGetDoc = getDoc;
+        window.fbGetDocFromServer = getDocFromServer;
         // Production rules must allow unauthenticated GET only on settings/branding.
         // Brand and office writes must be restricted to verified company administrators.
         window.gaStartBrandListener = () => onSnapshot(doc(db,'artifacts',appId,'public','data','settings','branding'),snap=>{
@@ -1087,11 +1158,23 @@
                 key = 'e-' + Array.from(new Uint8Array(digest), c=>c.toString(16).padStart(2,'0')).join('').slice(0,60);
             } else { throw Error('Username tidak valid'); }
             const email = key + '@'+window.GA_CONFIG.authEmailDomain;
+            if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(u)) {
+                try {
+                    const shared = await signInWithEmailAndPassword(auth,u,password);
+                    const claims = (await shared.user.getIdTokenResult(true)).claims;
+                    if(claims.attendanceTenant==='global-aviation-attendance' && claims.attendanceRole==='user' && claims.attendanceShared===true) return claims;
+                    await signOut(auth);
+                } catch(e) {
+                    if(!['auth/invalid-credential','auth/user-not-found','auth/wrong-password','auth/invalid-login-credentials'].includes(e.code))throw e;
+                }
+            }
             const result = await signInWithEmailAndPassword(auth,email,password);
             return (await result.user.getIdTokenResult()).claims;
         };
         window.fbLogout = () => signOut(auth);
         window.fbChangePassword = p => updatePassword(auth.currentUser,p);
+        window.fbReauth = async p => {await reauthenticateWithCredential(auth.currentUser,EmailAuthProvider.credential(auth.currentUser.email,p));await auth.currentUser.getIdToken(true);};
+        window.fbEmployeeReset = email => httpsCallable(fn,'attendanceEmployeeReset')({email});
         window.fbAccount = (action,data) => httpsCallable(fn,'attendanceAccount')({action,data});
         window.fbUpload = async (value, folder) => {
             if (typeof value !== 'string' || !value.startsWith('data:image/')) return value ?? null;
@@ -1112,7 +1195,7 @@
     const clone=v=>JSON.parse(JSON.stringify(v));
     const collections={users:new Map(),directory:new Map(),logs:new Map(),settings:new Map(),news:new Map(),greetings:new Map()};
     const companyKey="ga-attendance-preview-company-v1";
-    try {const saved=JSON.parse(localStorage.getItem(companyKey)||"{}");for(const id of ["branding","offices"])if(saved[id])collections.settings.set(id,saved[id]);} catch(e){console.warn("Preview settings:",e);}
+    try {const saved=JSON.parse(localStorage.getItem(companyKey)||"{}");for(const id of ["branding","offices","leave"])if(saved[id])collections.settings.set(id,saved[id]);} catch(e){console.warn("Preview settings:",e);}
     const demo={id:1001,name:"Karyawan Demo",rank:"Staff",jabatan:"Flight Operations",divisi:"Operation",username:"demo-user",email:"",dob:"",profilePic:null,signature:"",role:"user"};
     const other={...demo,id:1002,name:"Engineer Demo",rank:"Engineer",jabatan:"Aircraft Maintenance",divisi:"Maintenance",username:"demo-engineer"};
     for(const u of [demo,other]){collections.users.set(String(u.id),u);collections.directory.set(String(u.id),u);}
@@ -1135,15 +1218,15 @@
     window.fbSetDoc=async(r,v,opt)=>{
         const m=collections[r.col];if(!m)throw Error("Koleksi preview tidak ditemukan");
         const updated=clone(opt?.merge?{...m.get(r.id),...v}:v);
-        if(r.col==="settings"&&["branding","offices"].includes(r.id)){
+        if(r.col==="settings"&&["branding","offices","leave"].includes(r.id)){
             if(window.fbAuth.currentUser?.uid!=="demo-admin")throw Error("Hanya Admin");
-            const records={};for(const id of ["branding","offices"]){const val=id===r.id?updated:m.get(id);if(val)records[id]=val;}
+            const records={};for(const id of ["branding","offices","leave"]){const val=id===r.id?updated:m.get(id);if(val)records[id]=val;}
             try{localStorage.setItem(companyKey,JSON.stringify(records));}catch(err){throw Error("Penyimpanan pengaturan browser tidak tersedia. Buka di Chrome/Edge biasa.");}
         }
         m.set(r.id,updated);notify();
     };
     window.fbDeleteDoc=async r=>{collections[r.col]?.delete(r.id);notify();};
-    window.fbLogin=async(username,password)=>{if(password!=="preview-only"||!["demo-admin","demo-user"].includes(username))throw Error("Gunakan tombol preview");window.fbAuth.currentUser={uid:username};return {attendanceRole:username==="demo-admin"?"admin":"user",attendanceId:username==="demo-admin"?"demo-admin":demo.id};};
+    window.fbLogin=async(username,password)=>{if(password!=="preview-only"||!["demo-admin","demo-user"].includes(username))throw Error("Gunakan tombol preview");window.fbAuth.currentUser={uid:username};return {attendanceRole:username==="demo-admin"?"admin":"user",attendanceId:username==="demo-admin"?"demo-admin":demo.id,attendanceSuperAdmin:username==="demo-admin",email:username==="demo-admin"?'u-737570657261646d696e@attendance.global-aviation.invalid':''};};
     window.fbLogout=async()=>{window.fbAuth.currentUser=null;};
     window.fbChangePassword=async()=>{throw Error("Perubahan password belum tersedia di mode preview");};
     window.fbUpload=async v=>v??null;
@@ -1158,6 +1241,7 @@
         let currentUser = null;
         let dutyHistory = [];
         let profilePicBase64 = null;
+        let signatureDraft="", signaturePending=false, signatureEpoch=0, userSaveBusy=false;
         let birthdayGreetings = [];
         let newsItems = [];
         let newsImageBase64 = null;
@@ -1171,7 +1255,7 @@
             holiday: { date: "", name: "" }
         };
         const officePoints = [...window.GA_CONFIG.officePoints];
-        let gaOfficeReady=window.GA_DEMO, gaCompanySettingsReady=window.GA_DEMO;
+        let gaOfficeReady=window.GA_DEMO, gaCompanySettingsReady=window.GA_DEMO, gaOfficeLoading=false;
         let videoStream, capturedPhoto = null, workPhotoBase64 = null;
         let gaGpsReady=false;
         let currentMode = 'check-in', currentPos = { lat: 0, lng: 0 };
@@ -1214,6 +1298,23 @@
             document.getElementById('custom-dialog-modal').classList.add('hidden-element');
         };
 
+        window.gaToggleForgot = open => {
+            const panel=document.getElementById('ga-forgot-form');
+            panel.classList.toggle('hidden-element',!open);
+            document.getElementById('ga-forgot-open').setAttribute('aria-expanded',String(open));
+            if(open)document.getElementById('ga-forgot-email').focus();
+            else {document.getElementById('ga-forgot-email').value='';document.getElementById('ga-forgot-status').textContent='';}
+        };
+        window.gaEmployeeForgot=async event=>{
+            event.preventDefault();
+            const email=document.getElementById('ga-forgot-email'),button=document.getElementById('ga-forgot-send'),status=document.getElementById('ga-forgot-status');
+            if(button.disabled||!email.checkValidity())return;
+            if(typeof window.fbEmployeeReset!=='function'){status.textContent='Layanan reset belum tersedia.';return;}
+            button.disabled=true;button.textContent='Mengirim...';status.textContent='';
+            try{await window.fbEmployeeReset(email.value.trim());status.textContent='Jika email terdaftar dan memenuhi syarat, link reset akan dikirim. Periksa Inbox atau Spam. Tunggu minimal 5 menit sebelum mencoba kembali.';}
+            catch{status.textContent='Layanan reset belum tersedia atau koneksi bermasalah. Coba kembali nanti.';}
+            finally{button.disabled=false;button.textContent='Kirim Link Reset';}
+        };
         window.togglePasswordVisibility = function(inputId, iconId) {
             const input = document.getElementById(inputId);
             const icon = document.getElementById(iconId);
@@ -1254,7 +1355,11 @@
                 if (action === "saveUser" || action === "bulkSaveUsers") {
                     for(const u of (action==='saveUser'?[payload]:payload)) {
                         const data={...u}; data.profilePic=await window.fbUpload(data.profilePic,'directory');
-                        await window.fbAccount('save',data); delete u.password; u.profilePic=data.profilePic;
+                        if(!window.GA_DEMO && data.signature?.startsWith('data:image/')){
+                            const path=await window.fbUpload(data.signature,'directory');
+                            data.signature=signatureStorageURL(path);
+                        }
+                        await window.fbAccount('save',data); delete u.password; u.profilePic=data.profilePic; u.signature=data.signature;
                     }
                 } else if (action === "saveLog") {
                     if(!payload) throw Error('Tidak ada sesi');
@@ -1317,8 +1422,9 @@
         }));
         new MutationObserver(()=>document.querySelectorAll('img[src^="attendance-media/"]').forEach(img=>mediaObserver.observe(img))).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['src']});
         let postListeners = [], logListeners = [], logGeneration = 0, logsReady = false;
-        function trackPostListener(ref, callback) {
-            postListeners.push(window.fbOnSnapshot(ref, callback, err => console.error('Sync:', err)));
+        function trackPostListener(ref, callback, options=null, onError=null) {
+            const error = err => {console.error('Sync:', err); onError?.(err);};
+            postListeners.push(options ? window.fbOnSnapshot(ref, options, callback, error) : window.fbOnSnapshot(ref, callback, error));
         }
         function stopLogScope() {
             logGeneration++;
@@ -1399,11 +1505,17 @@
             const settingsCol = window.fbCollection(db, 'artifacts', appId, 'public', 'data', 'settings');
             trackPostListener(settingsCol, (snapshot) => {
                 const firstCompanyLoad=!gaCompanySettingsReady;
+                const leaveDoc=snapshot.docs.find(d=>d.id==='leave');
+                if(!snapshot.metadata?.fromCache){
+                    window.GA_CONFIG.leaveUrl=gaNormalizeLeave(leaveDoc?.data()?.url)||'';
+                    gaLeaveReady=true;
+                    if(gaIsSuperAdmin() && !gaLeaveBusy && !gaLeaveDirty)gaRenderLeave();
+                }
                 const officeDoc=snapshot.docs.find(d=>d.id==='offices');
                 if(!snapshot.metadata?.fromCache){
                     const next=officeDoc?gaNormalizeOffices(officeDoc.data().points):gaNormalizeOffices(window.GA_CONFIG.officePoints);
                     if(next) {officePoints.splice(0,officePoints.length,...next);gaOfficeReady=true;gaCompanySettingsReady=true;}
-                    else {gaOfficeReady=false;console.warn('Konfigurasi kantor tidak valid');}
+                    else {gaOfficeReady=false;gaCompanySettingsReady=true;console.warn('Konfigurasi kantor tidak valid');}
                 }
                 snapshot.forEach(docSnap => {
                     const data = docSnap.data();
@@ -1418,9 +1530,9 @@
                         if (adminTab === 'worklists') renderAdminWorkLists();
                     }
                 });
-                if(firstCompanyLoad && gaCompanySettingsReady && adminTab==='company')renderCompanySettings();
+                if(gaIsSuperAdmin() && firstCompanyLoad && gaCompanySettingsReady && adminTab==='company')renderCompanySettings();
                 hideMiniSync();
-            });
+            }, {includeMetadataChanges:true}, () => {gaOfficeReady=false;gaLeaveReady=false;window.GA_CONFIG.leaveUrl="";gaRenderLeave();hideMiniSync();});
         }
 
         // Membatasi update layar yang terlalu sering agar HP tidak freeze
@@ -1458,13 +1570,13 @@
                 stage="profil";
                 document.getElementById('login-text').textContent='MEMUAT PROFIL...';
                 const role=claims.attendanceRole;
-                if(!['admin','news_admin','user'].includes(role)) throw Error('Akses belum diberikan');
+                if(claims.attendanceTenant !== 'global-aviation-attendance' || !['admin','news_admin','user'].includes(role)) throw Error('Akses belum diberikan');
                 const base=['artifacts',window.fbAppId,'public','data'];
                 if(role==='user') {
                     const snap=await bounded(window.fbGetDoc(window.fbDoc(window.fbDb,...base,'users',String(claims.attendanceId))),20000);
                     if(!snap.exists()) throw Error('Profil tidak ditemukan');
                     currentUser={...snap.data(),role:'user'};
-                } else currentUser={id:claims.attendanceId,role,name:role==='admin'?'Administrator':'Admin Berita & Info'};
+                } else {const superAdmin=role==='admin'&&claims.attendanceSuperAdmin===true&&claims.email==='u-737570657261646d696e@attendance.global-aviation.invalid';currentUser={id:claims.attendanceId,role,superAdmin,username:superAdmin?'superadmin':role==='admin'?'admin':'news',name:superAdmin?'Super Admin':role==='admin'?'Administrator':'Admin Berita & Info'};}
                 const col=window.fbCollection(window.fbDb,...base,role==='admin'?'users':'directory');
                 if(role!=='news_admin') trackPostListener(col,snap=>{users=snap.docs.map(d=>d.data()); if(currentUser?.role==='user'){users=users.filter(u=>u.id!=currentUser.id); users.push(currentUser);} if(currentUser){updateUI();checkBirthdays();if(role==='admin'){renderUserList();updateAdminUserDatalist();}}});
                 initPostLoginSync(); showView(role==='user'?'user':'admin');
@@ -1481,12 +1593,16 @@
             } finally {clearTimeout(slowTimer); btn.disabled=false; btn.removeAttribute('aria-busy'); document.getElementById('login-spinner').classList.add('hidden-element'); document.getElementById('login-text').textContent=timedOut?'MUAT ULANG':'LOG IN'; document.getElementById('login-password').value=''; if(timedOut){btn.type='button';btn.onclick=()=>location.reload();}}
         };
         window.handleLogout = function() {
-            clearMedia(); users=[]; window.fbLogout().catch(console.error);
+            gaSharedClear();clearMedia(); users=[]; window.fbLogout().catch(console.error);
+            for(const id of ['ga-admin-new','ga-current-password','my-profile-password','ga-profile-email'])document.getElementById(id).value='';
+            const resetMail=document.getElementById('ga-admin-mail');resetMail.removeAttribute('href');resetMail.classList.add('hidden-element');
+            document.getElementById('ga-admin-email').textContent='Belum dimuat';gaStatus('ga-admin-recovery-status','');
             if (timerInterval) clearInterval(timerInterval);
             stopLogScope(); postListeners.forEach(stop=>stop()); postListeners=[];
             dutyHistory=[]; importedBackupLogs=[]; pendingBackupData=[]; newsItems=[]; birthdayGreetings=[];
             clearTimeout(updateUITimeout); historyFilter='daily';
             currentUser = null;
+            gaLeaveReady=false;gaLeaveDirty=false;window.GA_CONFIG.leaveUrl="";gaHRDEpoch++;gaHRDReady=false;gaHRDDraft=gaHRDDefault();
             document.getElementById('login-username').value = "";
             document.getElementById('login-password').value = "";
             document.getElementById('working-badge').classList.add('hidden-element');
@@ -1866,17 +1982,17 @@
 
         window.sendBirthdayGreeting = async function(name, toId) {
             const senderName = (currentUser.rank ? currentUser.rank + " " : "") + currentUser.name;
-            await callCloud("saveGreeting", {
+            if ((await callCloud("saveGreeting", {
                 toId,
                 fromName: senderName,
                 timestamp: new Date().toISOString()
-            });
+            })).status !== 'success') return;
             document.getElementById('success-msg').textContent = "Ucapan ulang tahun terkirim!";
             document.getElementById('success-modal').classList.remove('hidden-element');
         };
 
         window.setAdminTab = function(tab) {
-            if(tab==='company' && currentUser?.role!=='admin') return;
+            if(tab==='company' && !gaIsSuperAdmin()){showCustomAlert('Menu ini hanya dapat diakses oleh Super Admin.');return;}
             const previousTab = adminTab;
             adminTab = tab;
             if (tab === 'all-logs' && previousTab !== tab) {
@@ -1897,7 +2013,7 @@
             if (tab === 'links') { renderAdminLinkOptions(); renderAdminLinkList(); }
             if (tab === 'worklists') renderAdminWorkLists();
             if (tab === 'config') renderScheduleConfig();
-            if (tab === 'company') renderCompanySettings();
+            if (tab === 'company') {renderCompanySettings();gaLoadHRD();gaRenderLeave();}
         };
 
         // --- FITUR BACKUP & IMPORT ABSEN ---
@@ -2425,7 +2541,7 @@
                 name: document.getElementById('cfg-holiday-name').value
             };
 
-            await callCloud("saveConfig", scheduleConfig);
+            if ((await callCloud("saveConfig", scheduleConfig)).status !== "success") return;
             document.getElementById('success-msg').textContent = "Konfigurasi jadwal berhasil diperbarui.";
             document.getElementById('success-modal').classList.remove('hidden-element');
         }
@@ -2461,7 +2577,7 @@
                     if (division && !availableDivisions.includes(division)) availableDivisions.push(division);
 
                     newUsers.push({
-                        id: Date.now() + Math.random(),
+                        id: String(crypto.randomUUID()),
                         name, dob, rank, jabatan: position, divisi: division,
                         email, username: user, password: pass, profilePic: null
                     });
@@ -2515,15 +2631,21 @@
                 let html = '<div><div class="flex items-center gap-3 mb-4 px-2"><span class="h-px bg-slate-200 flex-grow"></span><span class="text-[10px] font-black text-slate-400 uppercase tracking-widest">' + div + '</span><span class="h-px bg-slate-200 flex-grow"></span></div><div class="grid grid-cols-1 gap-3">';
                 groups[div].forEach(u => {
                     const avatar = u.profilePic ? '<img src="' + u.profilePic + '" class="w-full h-full object-cover">' : '<i class="fas fa-user text-slate-300"></i>';
-                    html += '<div onclick="openUserForm(' + u.id + ')" class="bg-white p-5 rounded-3xl shadow-sm flex items-center justify-between hover:shadow-md transition-all cursor-pointer border border-slate-50"><div class="flex items-center gap-4"><div class="w-12 h-12 bg-slate-50 rounded-2xl flex items-center justify-center overflow-hidden border border-slate-100">' + avatar + '</div><div><h4 class="text-sm font-black text-slate-800">' + u.name + '</h4><p class="text-[10px] font-bold text-blue-600 uppercase">' + u.jabatan + '</p></div></div><i class="fas fa-chevron-right text-slate-200 text-xs"></i></div>';
+                    html += '<div data-employee-id="' + u.id + '" role="button" tabindex="0" class="bg-white p-5 rounded-3xl shadow-sm flex items-center justify-between hover:shadow-md transition-all cursor-pointer border border-slate-50"><div class="flex items-center gap-4"><div class="w-12 h-12 bg-slate-50 rounded-2xl flex items-center justify-center overflow-hidden border border-slate-100">' + avatar + '</div><div><h4 class="text-sm font-black text-slate-800">' + u.name + '</h4><p class="text-[10px] font-bold text-blue-600 uppercase">' + u.jabatan + '</p></div></div><i class="fas fa-chevron-right text-slate-200 text-xs"></i></div>';
                 });
                 html += '</div></div>';
                 if (container) container.insertAdjacentHTML('beforeend', html);
             }
+            container.querySelectorAll('[data-employee-id]').forEach(card=>{
+                const open=()=>window.openUserForm(card.dataset.employeeId);
+                card.onclick=open;card.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open();}};
+            });
             updateAdminUserDatalist();
         }
 
         window.openUserForm = function(userId = null) {
+            if(currentUser?.role!=='admin')return;
+            if(userId!=null&&!users.some(u=>String(u.id)===String(userId))){showCustomAlert('Data karyawan tidak ditemukan. Muat ulang daftar.');return;}
             const modal = document.getElementById('user-form-modal'),
                 title = document.getElementById('user-form-title'),
                 deleteBtn = document.getElementById('btn-delete-user'),
@@ -2550,9 +2672,7 @@
             document.getElementById('reg-username').value = "";
             document.getElementById('reg-password').value = "";
             
-            document.getElementById('reg-signature').value = "";
-            document.getElementById('signature-preview-container').classList.add('hidden-element');
-            document.getElementById('signature-preview').src = "";
+            resetSignatureDraft();
             
             profilePicBase64 = null;
             document.getElementById('profile-pic-preview').classList.add('hidden-element');
@@ -2578,17 +2698,18 @@
                         }
                     }
 
+                    if(u.rank&&!availableRanks.includes(u.rank))rankSel.add(new Option(u.rank,u.rank),rankSel.options[rankSel.options.length-1]);
                     document.getElementById('reg-rank').value = u.rank;
                     document.getElementById('reg-position').value = u.jabatan;
+                    if(u.divisi&&!availableDivisions.includes(u.divisi))divSel.add(new Option(u.divisi,u.divisi),divSel.options[divSel.options.length-1]);
                     document.getElementById('reg-division').value = u.divisi;
                     document.getElementById('reg-email').value = u.email;
                     document.getElementById('reg-username').value = u.username;
                     document.getElementById('reg-password').value = "";
                     
                     if (u.signature) {
-                        document.getElementById('reg-signature').value = u.signature;
-                        document.getElementById('signature-preview').src = u.signature;
-                        document.getElementById('signature-preview-container').classList.remove('hidden-element');
+                        signatureDraft=u.signature;
+                        renderSignaturePreview();
                     }
 
                     if (u.profilePic) {
@@ -2605,6 +2726,7 @@
             modal.classList.remove('hidden-element');
         };
         window.closeUserForm = function() {
+            resetSignatureDraft();
             document.getElementById('reg-password').value = "";
             document.getElementById('user-form-modal').classList.add('hidden-element');
         };
@@ -2617,29 +2739,62 @@
             document.getElementById('reg-division-manual').classList.toggle('hidden-element', document.getElementById('reg-division').value !== 'manual');
         };
 
-        window.handleSignatureUrl = function(input) {
-            let url = input.value.trim();
-            const previewCont = document.getElementById('signature-preview-container');
-            const previewImg = document.getElementById('signature-preview');
-            
-            if (!url) {
-                previewCont.classList.add('hidden-element');
-                return;
-            }
-
-            const driveRegex = /(?:drive\.google\.com\/file\/d\/|drive\.google\.com\/open\?id=)([\w-]+)/;
-            const match = url.match(driveRegex);
-            if (match && match[1]) {
-                const fileId = match[1];
-                url = `https://lh3.googleusercontent.com/d/${fileId}`;
-                input.value = url;
-            }
-
-            previewImg.src = url;
-            previewCont.classList.remove('hidden-element');
+        // Store only an authenticated Storage reference, never a public download token.
+        function signatureStorageURL(path){
+            return 'https://firebasestorage.googleapis.com/v0/b/'+window.GA_CONFIG.firebase.storageBucket+'/o/'+encodeURIComponent(path);
+        }
+        function signatureStoragePath(value){
+            try{
+                const u=new URL(value), prefix='/v0/b/'+window.GA_CONFIG.firebase.storageBucket+'/o/';
+                if(u.origin!=='https://firebasestorage.googleapis.com'||!u.pathname.startsWith(prefix)||u.search||u.hash)return null;
+                const path=decodeURIComponent(u.pathname.slice(prefix.length));
+                return /^attendance-media\/directory\/[a-zA-Z0-9._-]{1,100}$/.test(path)?path:null;
+            }catch{return null;}
+        }
+        async function signatureImage(value){
+            const path=signatureStoragePath(value);
+            if(!path)return value;
+            const blob=await window.fbMedia(path);
+            return await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob);});
+        }
+        function resetSignatureDraft(){
+            signatureEpoch++;signaturePending=false;signatureDraft='';
+            document.getElementById('reg-signature').disabled=false;
+            document.getElementById('reg-signature').value='';
+            document.getElementById('signature-preview-container').classList.add('hidden-element');
+            document.getElementById('signature-preview').removeAttribute('src');
+            document.getElementById('signature-remove').classList.add('hidden-element');
+            document.getElementById('signature-upload-status').textContent='';
+        }
+        async function renderSignaturePreview(){
+            const epoch=++signatureEpoch, value=signatureDraft;
+            const img=document.getElementById('signature-preview'), status=document.getElementById('signature-upload-status');
+            document.getElementById('signature-remove').classList.toggle('hidden-element',!value);
+            document.getElementById('signature-preview-container').classList.toggle('hidden-element',!value);
+            if(!value){img.removeAttribute('src');return;}
+            status.textContent='Memuat preview...';
+            try{const src=await signatureImage(value);if(epoch!==signatureEpoch)return;img.src=src;status.textContent='Tanda tangan siap disimpan.';}
+            catch(err){if(epoch===signatureEpoch)status.textContent='Preview gagal dimuat. Tanda tangan lama tetap tersimpan.';}
+        }
+        window.removeSignature=()=>{resetSignatureDraft();document.getElementById('signature-upload-status').textContent='Tanda tangan akan dihapus saat disimpan.';};
+        window.handleSignatureUpload=async input=>{
+            const file=input.files[0];if(!file)return;
+            if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>5*1024*1024||!file.size){input.value='';showCustomAlert('Pilih PNG, JPG atau WEBP maksimal 5 MB.');return;}
+            const epoch=++signatureEpoch;signaturePending=true;input.disabled=true;
+            try{
+                const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(file);});
+                const img=await gaLoadImage(data);
+                if(epoch!==signatureEpoch)return;
+                const canvas=document.createElement('canvas'), scale=Math.min(1,1000/img.naturalWidth,400/img.naturalHeight);
+                canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+                canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+                signatureDraft=canvas.toDataURL('image/png');signaturePending=false;input.disabled=false;renderSignaturePreview();
+            }catch(err){if(epoch===signatureEpoch){input.value='';showCustomAlert('Gambar tanda tangan tidak dapat dibaca.');}}
+            finally{if(epoch===signatureEpoch){signaturePending=false;input.disabled=false;}}
         };
 
         async function saveUser() {
+            if(signaturePending||userSaveBusy){showCustomAlert('Tunggu proses upload selesai.');return;}
             const id = document.getElementById('edit-user-id').value,
                 name = document.getElementById('reg-name').value,
                 dob = document.getElementById('reg-dob').value;
@@ -2660,7 +2815,7 @@
             const email = document.getElementById('reg-email').value,
                 user = document.getElementById('reg-username').value,
                 pass = document.getElementById('reg-password').value;
-            const signatureUrl = document.getElementById('reg-signature').value.trim();
+            const signatureUrl = signatureDraft;
             
             if (!name || !rank || !jabatan || !divisi || !user || (!id && !pass)) {
                 showCustomAlert("Form belum lengkap, Wajib diisi!");
@@ -2668,17 +2823,21 @@
             }
 
             const data = {
-                id: id || Date.now(), name, dob, rank, jabatan, divisi,
-                email, username: user, password: pass, profilePic: profilePicBase64, signature: signatureUrl
+                id: id || String(crypto.randomUUID()), name, dob, rank, jabatan, divisi,
+                email, username: user, password: pass, profilePic: profilePicBase64, signature: signatureUrl,
+                cvLink: users.find(u=>String(u.id)===id)?.cvLink||'', cvMenuName: users.find(u=>String(u.id)===id)?.cvMenuName||''
             };
             
             if (pass && pass.length < 6) { showCustomAlert("Password minimal 6 karakter."); return; }
             const save = async () => {
-                if (!pass) delete data.password;
-                if ((await callCloud("saveUser", data)).status !== "success") return;
-                document.getElementById("reg-password").value = "";
-                closeUserForm(); renderUserList();
-                showCustomAlert(pass && id ? "Data dan password baru berhasil disimpan." : "Data karyawan berhasil disimpan.");
+                if(userSaveBusy)return;userSaveBusy=true;
+                try{
+                    if (!pass) delete data.password;
+                    if ((await callCloud("saveUser", data)).status !== "success") return;
+                    document.getElementById("reg-password").value = "";
+                    closeUserForm(); renderUserList();
+                    showCustomAlert(pass && id ? "Data dan password baru berhasil disimpan." : "Data karyawan berhasil disimpan.");
+                }finally{userSaveBusy=false;}
             };
             if (id && pass) { askConfirm("Ganti password karyawan ini? Password sebelumnya tidak akan berlaku untuk akun Global Aviation.", save); return; }
             await save();
@@ -2688,17 +2847,32 @@
             const idInput = document.getElementById('edit-user-id').value;
             if (!idInput) return;
             askConfirm("Hapus karyawan ini secara permanen dari server?", async () => {
-                const idNum = parseFloat(idInput);
-                users = users.filter(u => u.id != idNum);
+                if((await callCloud('deleteUser',{id:idInput})).status!=='success')return;
+                users = users.filter(u => String(u.id)!==idInput);
                 closeUserForm();
                 renderUserList();
-                await callCloud("deleteUser", { id: idNum });
             });
         };
 
-        window.openForm = function(mode) {
+        window.openForm = async function(mode) {
             if (!logsReady) { showCustomAlert("Tunggu sinkronisasi absensi selesai."); return; }
-            if (!window.GA_DEMO && (!gaOfficeReady || !officePoints.length)) { showCustomAlert('Radius kantor Global Aviation belum dikonfigurasi.'); return; }
+            if (!window.GA_DEMO && (!gaOfficeReady || !officePoints.length)) {
+                if(gaOfficeLoading)return;
+                gaOfficeLoading=true;
+                const session=currentUser;
+                showMiniSync('MEMUAT GPS KANTOR...');
+                try {
+                    const snap=await window.fbGetDocFromServer(window.fbDoc(window.fbDb,'artifacts',window.fbAppId,'public','data','settings','offices'));
+                    if(currentUser!==session)return;
+                    const next=gaNormalizeOffices(snap.exists()?snap.data().points:[]);
+                    if(!next)throw Error('Konfigurasi GPS kantor tidak valid.');
+                    officePoints.splice(0,officePoints.length,...next);gaOfficeReady=true;
+                } catch(err) {
+                    if(currentUser===session)showCustomAlert('Gagal menyinkronkan GPS kantor. Periksa koneksi dan coba kembali.');
+                    return;
+                } finally {gaOfficeLoading=false;hideMiniSync();}
+                if(!officePoints.length){showCustomAlert('Radius kantor Global Aviation belum dikonfigurasi. Hubungi admin.');return;}
+            }
             currentMode = mode;
             gaGpsReady=window.GA_DEMO;
             workPhotoBase64 = null;
@@ -3211,6 +3385,10 @@
             document.getElementById('my-profile-position').textContent = currentUser.jabatan || currentUser.name;
             document.getElementById('my-profile-division').textContent = currentUser.divisi || '-';
             document.getElementById('my-profile-email').textContent = currentUser.email || '-';
+            const em=document.getElementById('ga-profile-email'), staff=currentUser.role==='admin';
+            em.classList.toggle('hidden-element',!staff);document.getElementById('my-profile-email').classList.toggle('hidden-element',staff);
+            em.value='';em.disabled=true;document.getElementById('ga-current-password').value='';
+            if(staff){const who=currentUser;window.fbAccount('staffProfile',{}).then(r=>{if(currentUser===who){em.value=r.data.email;em.disabled=false;}}).catch(()=>showCustomAlert('Email profil belum dapat dimuat.'));}
             document.getElementById('my-profile-username').textContent = currentUser.username || (currentUser.role === 'admin' ? 'admin' : 'news');
             document.getElementById('my-profile-password').value = "";
             document.getElementById('my-profile-dob').textContent = currentUser.dob ? new Date(currentUser.dob).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) : '-';
@@ -3225,11 +3403,17 @@
         window.closeMyProfile = function() { document.getElementById('my-profile-modal').classList.add('hidden-element'); };
 
         async function saveMyPassword() {
-            const input=document.getElementById('my-profile-password');
-            if(input.value.length<12){showCustomAlert('Password minimal 12 karakter.');return;}
-            try {await window.fbChangePassword(input.value);input.value='';closeMyProfile();showCustomAlert('Password berhasil diubah.');}
-            catch(e){showCustomAlert('Gagal mengubah password. Login ulang dan coba lagi.');}
+            const input=document.getElementById('my-profile-password'),old=document.getElementById('ga-current-password'),em=document.getElementById('ga-profile-email');
+            if(!old.value){showCustomAlert('Masukkan password saat ini.');return;}
+            if(input.value&&input.value.length<12){showCustomAlert('Password minimal 12 karakter.');return;}
+            const staff=currentUser?.role==='admin';
+            if(staff&&(em.disabled||!em.checkValidity())){showCustomAlert('Masukkan email aktif yang valid.');return;}
+            if(!input.value&&(!staff||!em.value.trim())){showCustomAlert('Masukkan email aktif atau password baru.');return;}
+            try {await window.fbReauth(old.value);if(staff&&em.value.trim())await window.fbAccount('staffEmail',{email:em.value.trim()});if(input.value)await window.fbChangePassword(input.value);old.value='';input.value='';closeMyProfile();showCustomAlert('Perubahan berhasil disimpan.');}
+            catch(e){showCustomAlert('Gagal menyimpan perubahan. Periksa password saat ini dan coba lagi.');}
         }
+        window.gaLoadAdminRecovery=async()=>{if(!gaIsSuperAdmin())return;try{const r=await window.fbAccount('adminRecovery',{});document.getElementById('ga-admin-email').textContent=r.data.email||'Belum diisi oleh admin';}catch(e){gaStatus('ga-admin-recovery-status',e.message,true);}};
+        window.gaAdminRecovery=async change=>{if(!gaIsSuperAdmin())return;const field=document.getElementById('ga-admin-new'),mail=document.getElementById('ga-admin-mail');mail.classList.add('hidden-element');mail.removeAttribute('href');if(change&&field.value.length<12){showCustomAlert('Password minimal 12 karakter.');return;}const who=currentUser;const run=async()=>{try{if(currentUser!==who||!gaIsSuperAdmin())return;const r=await window.fbAccount(change?'adminPassword':'adminResetLink',change?{password:field.value}:{});if(currentUser!==who||!gaIsSuperAdmin())return;field.value='';if(change){gaStatus('ga-admin-recovery-status','Password admin berhasil diubah.');}else{mail.href='mailto:'+encodeURIComponent(r.data.email)+'?subject='+encodeURIComponent('Reset password GA Attendance')+'&body='+encodeURIComponent('Silakan gunakan link resmi Firebase berikut untuk mengatur password baru:\n'+r.data.link);mail.classList.remove('hidden-element');gaStatus('ga-admin-recovery-status','Link siap. Buka email dan tekan Kirim.');}}catch(e){gaStatus('ga-admin-recovery-status',e.message,true);}};if(change)askConfirm('Ganti password akun admin? Password sebelumnya tidak berlaku.',run);else await run();};
         window.handleProfilePhoto = function(input) {
             const file = input.files[0];
             if (file) {
@@ -3575,12 +3759,12 @@
                 s.checkOut.overtimeLabel = calculateOvertimeDuration(s.checkOut.timestamp);
             }
 
-            await callCloud("saveLog", s);
+            if ((await callCloud("saveLog", s)).status !== 'success') return;
             closeLogEdit(); showDetail(id);
             if (adminTab === 'all-logs') renderAllLogs();
         };
 
-        window.printFilteredLogs = function() {
+        window.printFilteredLogs = async function() {
             if (!logsReady && !importedBackupLogs.length) { showCustomAlert("Tunggu sinkronisasi riwayat selesai."); return; }
             const nameQuery = document.getElementById('filter-all-name').value.toLowerCase(),
                 startVal = document.getElementById('filter-all-start').value,
@@ -3609,6 +3793,11 @@
             };
 
             const now = new Date(), printWin = window.open('', '_blank');
+            if(!printWin){showCustomAlert('Izinkan pop-up untuk mencetak laporan.');return;}
+            let hrd=gaHRDDefault();
+            try{hrd=await gaReadHRD();}catch(err){console.warn('Pengaturan HRD:',err);}
+            const escapeReport=v=>String(v||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+            const hrdSignatureHtml=gaValidLogo(hrd.signature)?'<img src="'+hrd.signature+'" class="signature-img">':'<div style="height:80px"></div>';
             let employeeName = "Karyawan", employeeSignatureHtml = '<div style="height:80px; margin:10px auto;"></div>';
             
             const rawNameQuery = document.getElementById('filter-all-name').value.trim();
@@ -3616,7 +3805,10 @@
                 const matchedUser = users.find(u => u.name && u.name.toLowerCase().includes(rawNameQuery.toLowerCase()));
                 if (matchedUser) {
                     employeeName = matchedUser.name;
-                    if (matchedUser.signature) employeeSignatureHtml = '<img src="' + matchedUser.signature + '" class="signature-img">';
+                    if (matchedUser.signature) {
+                        try{const src=await signatureImage(matchedUser.signature);employeeSignatureHtml='<img src="'+src+'" class="signature-img">';}
+                        catch(err){printWin.close();showCustomAlert('Gagal memuat tanda tangan. Periksa koneksi lalu cetak kembali.');return;}
+                    }
                 } else { employeeName = rawNameQuery; }
             }
             
@@ -3636,12 +3828,13 @@
                 html += '<tr><td>' + (i + 1) + '</td><td style="text-align:left">' + s.userName + '</td><td>' + (s.userDivision || '-') + '</td><td>' + (s.userPosition || '-') + '</td><td>' + dsIn + '</td><td>' + s.checkIn.time + '</td><td>' + dsOut + '</td><td>' + (s.checkOut ? s.checkOut.time : '-') + '</td><td>' + dur + '</td><td>' + s.workType + ' / ' + s.dutyAs + '</td><td class="remarks-cell">' + (s.checkOut ? s.checkOut.remarks : '-') + '</td></tr>';
             });
 
-            html += '</tbody></table><div class="footer-container"><div class="footer-box"><p style="visibility:hidden;">Dicetak pada: ...</p><p>Mengetahui,</p>' + employeeSignatureHtml + '<p><u><b>' + employeeName + '</b></u></p><p>Karyawan</p></div><div class="footer-box right"><p>Dicetak pada: ' + now.getDate() + ' ' + months[now.getMonth()] + ' ' + now.getFullYear() + ', pukul ' + now.toLocaleTimeString('id-ID').replace(/\./g, ':') + '</p><p>Penanggung Jawab,</p><div style="height:80px"></div><p><u><b>____________________</b></u></p><p>HRD / Penanggung Jawab</p></div></div></body></html>';
+            html += '</tbody></table><div class="footer-container"><div class="footer-box"><p style="visibility:hidden;">Dicetak pada: ...</p><p>Mengetahui,</p>' + employeeSignatureHtml + '<p><u><b>' + employeeName + '</b></u></p><p>Karyawan</p></div><div class="footer-box right"><p>Dicetak pada: ' + now.getDate() + ' ' + months[now.getMonth()] + ' ' + now.getFullYear() + ', pukul ' + now.toLocaleTimeString('id-ID').replace(/\./g, ':') + '</p><p>Penanggung Jawab,</p>' + hrdSignatureHtml + '<p><u><b>' + escapeReport(hrd.name||"____________________") + '</b></u></p><p>' + escapeReport(hrd.position) + '</p></div></div></body></html>';
             
             if(window.GA_DEMO) html=html.replace("<body>","<body><p style=\"text-align:center;color:#8b5e15;font-weight:bold\">SIMULASI — BUKAN LAPORAN RESMI</p>");
             printWin.document.write(html);
             printWin.document.close();
-            setTimeout(() => { printWin.print() }, 500);
+            await Promise.allSettled([...printWin.document.images].map(img=>img.decode()));
+            if(!printWin.closed)printWin.print();
         };
 
         function renderAdminLinkOptions() {
@@ -3697,16 +3890,49 @@
             if (currentUser && currentUser.cvLink) openWebView(currentUser.cvLink, currentUser.cvMenuName || 'PERSONAL DATA');
         }
 
-        window.addEventListener('beforeinstallprompt', (e) => {
-            e.preventDefault(); deferredPrompt = e;
-            const btn = document.getElementById('pwa-install-btn');
-            if (btn) {
-                btn.classList.remove('hidden-element');
-                btn.onclick = async () => {
-                    if (deferredPrompt) { deferredPrompt.prompt(); const { outcome } = await deferredPrompt.userChoice; deferredPrompt = null; btn.classList.add('hidden-element'); }
-                };
-            }
+        const gaStandalone=()=>window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone===true || document.referrer.startsWith('android-app://');
+        const gaIOS=()=>/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+        let gaInstallDismissed=false, gaInstallConfirmed=false,gaInstallReady=false;
+        function gaKnownInstalled(){
+            if(gaStandalone()||gaInstallConfirmed)return true;
+            try{return localStorage.getItem('ga-attendance-installed-v1')==='yes';}catch{return false;}
+        }
+        function gaInstallInstructions(){
+            return gaIOS()?'Buka di Safari → Bagikan → Tambahkan ke Layar Utama → aktifkan Buka sebagai App Web (jika tersedia).':'Buka menu browser (⋮) lalu pilih Install aplikasi. Jika hanya tersedia Tambahkan ke layar utama, buka kembali melalui Chrome atau Edge terbaru.';
+        }
+        function gaUpdateInstall(){
+            const modal=document.getElementById('ga-install-modal'),btn=document.getElementById('pwa-install-btn'),action=document.getElementById('ga-install-now'),help=document.getElementById('ga-install-help');
+            if(gaKnownInstalled()||window.GA_DEMO){modal.classList.add('hidden-element');btn?.classList.add('hidden-element');return;}
+            if(btn){btn.classList.remove('hidden-element');btn.onclick=()=>{gaInstallDismissed=false;gaShowInstall();};}
+            action.textContent=deferredPrompt?'Install Aplikasi':'Cara Install';
+            help.textContent=deferredPrompt?'Klik Install Aplikasi dan konfirmasi pada dialog perangkat.':gaInstallInstructions();
+        }
+        function gaShowInstall(){
+            gaUpdateInstall();
+            if(!gaKnownInstalled()&&!gaInstallDismissed&&!window.GA_DEMO)document.getElementById('ga-install-modal').classList.remove('hidden-element');
+        }
+        window.gaDismissInstall=()=>{gaInstallDismissed=true;document.getElementById('ga-install-modal').classList.add('hidden-element');};
+        window.gaInstallNow=async()=>{
+            if(!deferredPrompt){document.getElementById('ga-install-help').textContent=gaInstallInstructions();return;}
+            const prompt=deferredPrompt;deferredPrompt=null;
+            try{await prompt.prompt();const result=await prompt.userChoice;if(result.outcome==='accepted'){gaInstallConfirmed=true;try{localStorage.setItem('ga-attendance-installed-v1','yes');}catch{}}}
+            catch(err){console.warn('PWA install:',err);}
+            finally{gaDismissInstall();gaUpdateInstall();}
+        };
+        window.addEventListener('beforeinstallprompt',e=>{
+            e.preventDefault();deferredPrompt=e;
+            // Native browser eligibility is more reliable than old install markers.
+            gaInstallConfirmed=false;try{localStorage.removeItem('ga-attendance-installed-v1');}catch{}
+            if(gaInstallReady)gaShowInstall();
         });
+        window.addEventListener('appinstalled',()=>{
+            gaInstallConfirmed=true;deferredPrompt=null;try{localStorage.setItem('ga-attendance-installed-v1','yes');}catch{}
+            gaDismissInstall();gaUpdateInstall();
+        });
+        async function gaRegisterPWA(){
+            if(window.GA_DEMO||!('serviceWorker' in navigator)||!window.isSecureContext)return;
+            try{await navigator.serviceWorker.register('./sw.js',{scope:'./'});}catch(err){console.warn('PWA service worker:',err);}
+        }
 
         // JEBAKAN TOMBOL BACK (MOBILE)
         let exitTrapActive = true;
@@ -3748,7 +3974,8 @@
             const out=[];
             for(let i=0;i<points.length;i++){
                 const p=points[i]; if(!p||p.lat===''||p.lng===''||p.radius===''||p.lat==null||p.lng==null||p.radius==null)return null;
-                const lat=Number(p.lat),lng=Number(p.lng),radius=Number(p.radius);
+                const decimal=v=>Number(String(v).trim().replace(',','.'));
+                const lat=decimal(p.lat),lng=decimal(p.lng),radius=Number(p.radius);
                 if(!Number.isFinite(lat)||!Number.isFinite(lng)||!Number.isFinite(radius)||lat < -90||lat>90||lng < -180||lng>180||!Number.isInteger(radius)||radius<1||radius>100000)return null;
                 const name=String(p.name||'Kantor '+(i+1)).trim().slice(0,100);
                 if(!name)return null;
@@ -3775,10 +4002,14 @@
                 const [icon192,icon512]=await Promise.all([gaMakeIcon(brand,192),gaMakeIcon(brand,512)]);
                 if(epoch!==gaPWAEpoch)return;
                 document.querySelectorAll('link[rel="icon"],link[rel="shortcut icon"],link[rel="apple-touch-icon"]').forEach(link=>{link.href=icon192;});
-                const manifest={name:'Global Aviation Attendance System',short_name:'GA Attendance',start_url:location.href.split('#')[0],display:'standalone',background_color:'#14161a',theme_color:'#14161a',icons:[{src:icon192,sizes:'192x192',type:'image/png',purpose:'any'},{src:icon512,sizes:'512x512',type:'image/png',purpose:'any'}]};
-                const url=URL.createObjectURL(new Blob([JSON.stringify(manifest)],{type:'application/manifest+json'}));
-                const link=document.getElementById('pwa-manifest');if(link)link.href=url;
-                if(gaManifestURL)URL.revokeObjectURL(gaManifestURL);gaManifestURL=url;
+                // Keep a stable HTTP manifest / start URL. Only the public branding icons are cached.
+                if(!window.GA_DEMO && 'caches' in window){
+                    const cache=await caches.open('ga-public-brand-icons-v1');
+                    const [small,large]=await Promise.all([fetch(icon192).then(r=>r.blob()),fetch(icon512).then(r=>r.blob())]);
+                    if(epoch!==gaPWAEpoch)return;
+                    await Promise.all([[192,small],[512,large]].map(([size,blob])=>cache.put(new URL('./icon-'+size+'.png',location.href),new Response(blob,{headers:{'Content-Type':'image/png','Cache-Control':'no-cache'}}))));
+                }
+                gaManifestURL='static';
             }catch(err){console.warn('Ikon PWA:',err);}
         }
         function gaApplyBrand(brand){
@@ -3813,8 +4044,149 @@
             try{const result=await gaMakeIcon(brand,192);if(epoch===gaPreviewEpoch)document.getElementById('ga-preview-pwa').src=result;}catch(error){console.warn(error);}
         }
         function gaStatus(id,message,err=false){const e=document.getElementById(id);if(e){e.textContent=message;e.style.color=err?'#b91c1c':'#74601d';}}
+        let gaSharedRows=[],gaSharedSelected=null,gaSharedEpoch=0,gaSharedBusy=false;
+        const gaSharedEl=id=>document.getElementById('ga-shared-'+id);
+        function gaSharedClear(){
+            gaSharedEpoch++;gaSharedSelected=null;gaSharedRows=[];gaSharedBusy=false;
+            gaSharedEl('select').replaceChildren(new Option('Muat daftar terlebih dahulu',''));
+            gaSharedEl('info').textContent='';gaSharedEl('controls').classList.add('hidden-element');
+            gaSharedEl('ownerpass').value='';gaSharedEl('newpass').value='';gaSharedEl('confirm').checked=false;gaSharedEl('submit').disabled=true;gaStatus('ga-shared-status','');
+        }
+        window.gaSharedLoad=async()=>{
+            if(!gaIsSuperAdmin()||gaSharedBusy)return;
+            gaSharedClear();const epoch=gaSharedEpoch;
+            gaStatus('ga-shared-status','Memuat daftar...');
+            try{
+                const r=await window.fbAccount('sharedList',{});if(epoch!==gaSharedEpoch||!gaIsSuperAdmin())return;
+                gaSharedRows=r.data.rows||[];
+                const select=gaSharedEl('select');select.replaceChildren(new Option('Pilih karyawan',''));
+                for(const row of gaSharedRows.sort((a,b)=>a.name.localeCompare(b.name))){
+                    const status=row.status==='linked'?'Terhubung':row.status==='unlinked'?'Belum terhubung':'Proses tertunda';
+                    select.add(new Option(row.name+' — '+status,row.id));
+                }
+                gaStatus('ga-shared-status',gaSharedRows.length+' akun · '+gaSharedRows.filter(x=>x.status==='linked').length+' terhubung');
+            }catch(e){if(epoch===gaSharedEpoch)gaStatus('ga-shared-status',e.message,true);}
+        };
+        window.gaSharedCheck=async()=>{
+            if(!gaIsSuperAdmin()||gaSharedBusy)return;
+            const id=gaSharedEl('select').value,epoch=++gaSharedEpoch;
+            gaSharedSelected=null;gaSharedEl('controls').classList.add('hidden-element');gaSharedEl('submit').disabled=true;
+            gaSharedEl('confirm').checked=false;gaSharedEl('ownerpass').value='';gaSharedEl('newpass').value='';gaSharedEl('info').textContent='';
+            if(!id)return;
+            gaStatus('ga-shared-status','Memeriksa akun...');
+            try{
+                const r=await window.fbAccount('sharedCheck',{id});if(epoch!==gaSharedEpoch||!gaIsSuperAdmin())return;
+                const d=r.data;gaSharedSelected={id,...d};
+                gaSharedEl('info').textContent=d.linked?'Terhubung: '+d.email+'\nStatus: '+d.status:'Absensi: '+d.attendanceName+'\nCuti: '+d.leaveName+'\nJabatan: '+d.leavePosition+'\nEmail: '+d.email;
+                gaSharedEl('controls').classList.remove('hidden-element');
+                gaSharedEl('unlink-fields').classList.toggle('hidden-element',!d.linked);
+                gaSharedEl('submit').textContent=d.linked?'Putuskan Integrasi':'Hubungkan Akun';gaSharedEl('submit').disabled=false;
+                gaStatus('ga-shared-status','Periksa identitas sebelum melanjutkan.');
+            }catch(e){if(epoch===gaSharedEpoch)gaStatus('ga-shared-status',e.message,true);}
+        };
+        window.gaSharedApply=async()=>{
+            if(!gaIsSuperAdmin()||gaSharedBusy||!gaSharedSelected)return;
+            const d=gaSharedSelected,p=gaSharedEl('ownerpass'),newpass=gaSharedEl('newpass'),btn=gaSharedEl('submit');
+            if(!gaSharedEl('confirm').checked||!p.value){gaStatus('ga-shared-status','Centang konfirmasi dan masukkan password Super Admin.',true);return;}
+            if(d.linked&&newpass.value.length<12){gaStatus('ga-shared-status','Password Absensi baru minimal 12 karakter.',true);return;}
+            if(!confirm(d.linked?'Putuskan integrasi akun ini? Password Cuti tidak berubah.':'Hubungkan akun ini? Login Absensi lama akan dinonaktifkan.'))return;
+            gaSharedBusy=true;btn.disabled=true;gaSharedEl('select').disabled=true;
+            const epoch=gaSharedEpoch;
+            try{
+                await window.fbReauth(p.value);
+                if(epoch!==gaSharedEpoch||!gaIsSuperAdmin())return;
+                await window.fbAccount(d.linked?'sharedUnlink':'sharedLink',{id:d.id,email:d.email,attendanceName:d.attendanceName||'',leaveName:d.leaveName||'',confirm:true,...(d.linked?{password:newpass.value}:{})});
+                if(epoch!==gaSharedEpoch||!gaIsSuperAdmin())return;
+                gaSharedBusy=false;await gaSharedLoad();
+                gaStatus('ga-shared-status',d.linked?'Integrasi berhasil diputus.':'Akun berhasil dihubungkan.');
+            }catch(e){if(epoch===gaSharedEpoch)gaStatus('ga-shared-status','Gagal: '+e.message,true);}
+            finally{p.value='';newpass.value='';gaSharedBusy=false;gaSharedEl('select').disabled=false;btn.disabled=!gaSharedSelected;}
+        };
+
+        function gaIsSuperAdmin(){return currentUser?.role==='admin'&&currentUser.superAdmin===true;}
+        const gaHRDRef=()=>window.fbDoc(window.fbDb,'artifacts',window.fbAppId,'public','data','reportSettings','hrd');
+        const gaHRDDefault=()=>({name:'',position:'HRD / Penanggung Jawab',signature:''});
+        let gaHRDDraft=gaHRDDefault(),gaHRDReady=false,gaHRDBusy=false,gaHRDEpoch=0;
+        const gaHRDStatus=(msg,err=false)=>gaStatus('ga-hrd-status',msg,err);
+        function gaRenderHRDSignature(){
+            const img=document.getElementById('ga-hrd-preview');
+            document.getElementById('ga-hrd-preview-wrap').classList.toggle('hidden-element',!gaHRDDraft.signature);
+            if(gaHRDDraft.signature)img.src=gaHRDDraft.signature;else img.removeAttribute('src');
+        }
+        async function gaReadHRD(){
+            if(currentUser?.role!=='admin')throw Error('Akses admin diperlukan');
+            if(window.GA_DEMO)return gaHRDDraft;
+            const snap=await window.fbGetDocFromServer(gaHRDRef());
+            return snap.exists()?{...gaHRDDefault(),...snap.data()}:gaHRDDefault();
+        }
+        async function gaLoadHRD(){
+            if(!gaIsSuperAdmin()||gaHRDBusy)return;
+            const epoch=++gaHRDEpoch;gaHRDReady=false;document.getElementById('ga-hrd-save').disabled=true;
+            gaHRDStatus('Memuat pengaturan...');
+            try{
+                const d=await gaReadHRD();
+                if(epoch!==gaHRDEpoch||!gaIsSuperAdmin())return;
+                gaHRDDraft=d;document.getElementById('ga-hrd-name').value=d.name;document.getElementById('ga-hrd-position').value=d.position;
+                document.getElementById('ga-hrd-file').value='';gaRenderHRDSignature();gaHRDReady=true;gaHRDStatus('Pengaturan siap.');
+            }catch(err){if(epoch===gaHRDEpoch)gaHRDStatus('Pengaturan belum dapat dimuat. Periksa deployment Firebase atau koneksi.',true);}
+            finally{if(epoch===gaHRDEpoch)document.getElementById('ga-hrd-save').disabled=!gaHRDReady;}
+        }
+        window.gaRemoveHRDSignature=()=>{if(!gaIsSuperAdmin()||!gaHRDReady||gaHRDBusy)return;gaHRDDraft.signature='';document.getElementById('ga-hrd-file').value='';gaRenderHRDSignature();gaHRDStatus('Klik Simpan untuk menghapus tanda tangan.');};
+        window.gaUploadHRD=async event=>{
+            const file=event.target.files[0];if(!gaIsSuperAdmin()||!file||!gaHRDReady||gaHRDBusy)return;
+            if(!['image/png','image/jpeg','image/webp'].includes(file.type)||!file.size||file.size>5*1024*1024){event.target.value='';gaHRDStatus('Pilih PNG, JPG, WEBP maksimal 5 MB.',true);return;}
+            const epoch=gaHRDEpoch,url=URL.createObjectURL(file);gaHRDBusy=true;document.getElementById('ga-hrd-save').disabled=true;
+            try{
+                const img=await gaLoadImage(url),canvas=document.createElement('canvas');let encoded='';
+                for(const size of [800,640,480,320]){
+                    const scale=Math.min(1,size/img.naturalWidth,400/img.naturalHeight);
+                    canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+                    canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);encoded=canvas.toDataURL('image/png');
+                    if(encoded.length<=500000)break;
+                }
+                if(encoded.length>500000)throw Error('Gambar terlalu besar.');
+                if(epoch!==gaHRDEpoch||!gaIsSuperAdmin())return;
+                gaHRDDraft.signature=encoded;gaRenderHRDSignature();gaHRDStatus('Tanda tangan siap disimpan.');
+            }catch(err){gaHRDStatus(err.message||'Upload gagal.',true);}
+            finally{URL.revokeObjectURL(url);gaHRDBusy=false;document.getElementById('ga-hrd-save').disabled=!gaHRDReady;}
+        };
+        window.gaSaveHRD=async()=>{
+            if(!gaIsSuperAdmin()||!gaHRDReady||gaHRDBusy)return;
+            const data={name:document.getElementById('ga-hrd-name').value.trim(),position:document.getElementById('ga-hrd-position').value.trim(),signature:gaHRDDraft.signature};
+            if(!data.name||!data.position||/[<>"'&]/.test(data.name+data.position)){gaHRDStatus('Isi nama dan jabatan yang valid.',true);return;}
+            gaHRDBusy=true;document.getElementById('ga-hrd-save').disabled=true;
+            try{if(!window.GA_DEMO)await window.fbSetDoc(gaHRDRef(),data);gaHRDDraft=data;gaHRDStatus('Penanggung jawab berhasil disimpan.');}
+            catch(err){gaHRDStatus('Gagal menyimpan: '+err.message,true);}
+            finally{gaHRDBusy=false;document.getElementById('ga-hrd-save').disabled=!gaHRDReady;}
+        };
+        let gaLeaveReady=false,gaLeaveDirty=false,gaLeaveBusy=false;
+        function gaNormalizeLeave(value){
+            if(typeof value!=='string'||value.length>2048)return null;
+            if(!value.trim())return '';
+            try{const url=new URL(value.trim());return url.protocol==='https:'&&url.hostname&&!url.username&&!url.password?url.href:null;}catch{return null;}
+        }
+        function gaRenderLeave(){
+            const input=document.getElementById('ga-leave-url'),button=document.getElementById('ga-leave-save');
+            if(!gaLeaveDirty)input.value=window.GA_CONFIG.leaveUrl;
+            input.oninput=()=>{gaLeaveDirty=true;};
+            button.disabled=!gaLeaveReady||gaLeaveBusy||!gaIsSuperAdmin();
+            if(!gaLeaveBusy&&!gaLeaveDirty)gaStatus('ga-leave-status',gaLeaveReady?(window.GA_CONFIG.leaveUrl?'Link cuti aktif.':'Belum ada link cuti.'):'Menunggu sinkronisasi...');
+        }
+        window.gaSaveLeave=async()=>{
+            if(!gaIsSuperAdmin()||!gaLeaveReady||gaLeaveBusy)return;
+            const input=document.getElementById('ga-leave-url'),url=gaNormalizeLeave(input.value);
+            if(url===null){gaStatus('ga-leave-status','Masukkan URL HTTPS yang valid.',true);return;}
+            gaLeaveBusy=true;gaRenderLeave();gaStatus('ga-leave-status','Menyimpan...');
+            try{
+                await window.fbSetDoc(window.fbDoc(window.fbDb,'artifacts',window.fbAppId,'public','data','settings','leave'),{url});
+                window.GA_CONFIG.leaveUrl=url;gaLeaveDirty=false;input.value=url;
+                gaStatus('ga-leave-status',url?'Link cuti berhasil disimpan.':'Link cuti dinonaktifkan.');
+            }catch(err){gaStatus('ga-leave-status','Gagal menyimpan: '+err.message,true);}
+            finally{gaLeaveBusy=false;document.getElementById('ga-leave-save').disabled=!gaLeaveReady;}
+        };
         function renderCompanySettings(){
-            if(currentUser?.role!=='admin')return;
+            if(!gaIsSuperAdmin())return;
+            gaLoadAdminRecovery();
             gaBrandDraft={...gaBrand};document.getElementById('ga-logo-shape').value=gaBrand.shape;
             document.getElementById('ga-logo-file').value='';gaRefreshLogoPreview();
             const list=document.getElementById('ga-office-list');list.replaceChildren();
@@ -3825,10 +4197,10 @@
             document.getElementById('ga-save-logo').disabled=!gaCompanySettingsReady;document.getElementById('ga-save-offices').disabled=!gaCompanySettingsReady;
             document.getElementById('ga-company-mode').textContent=!gaCompanySettingsReady?'Menunggu sinkronisasi pengaturan dari server...':window.GA_DEMO?'Preview: pengaturan tersimpan di browser ini.':'Perubahan disimpan ke Firebase perusahaan.';
         }
-        window.gaChangeShape=shape=>{if(currentUser?.role==='admin'&&gaShapes.includes(shape)){gaBrandDraft.shape=shape;gaRefreshLogoPreview();}};
-        window.gaResetLogo=()=>{if(currentUser?.role!=='admin')return;gaBrandDraft={logo:gaDefaultLogo,shape:'rounded'};document.getElementById('ga-logo-shape').value='rounded';document.getElementById('ga-logo-file').value='';gaRefreshLogoPreview();gaStatus('ga-logo-status','Logo bawaan dipilih. Klik Simpan Logo.');};
+        window.gaChangeShape=shape=>{if(gaIsSuperAdmin()&&gaShapes.includes(shape)){gaBrandDraft.shape=shape;gaRefreshLogoPreview();}};
+        window.gaResetLogo=()=>{if(!gaIsSuperAdmin())return;gaBrandDraft={logo:gaDefaultLogo,shape:'rounded'};document.getElementById('ga-logo-shape').value='rounded';document.getElementById('ga-logo-file').value='';gaRefreshLogoPreview();gaStatus('ga-logo-status','Logo bawaan dipilih. Klik Simpan Logo.');};
         window.gaUploadLogo=async event=>{
-            if(currentUser?.role!=='admin')return;const file=event.target.files[0];if(!file)return;
+            if(!gaIsSuperAdmin())return;const file=event.target.files[0];if(!file)return;
             if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>15*1024*1024){gaStatus('ga-logo-status','Pilih PNG, JPG atau WEBP maksimal 15 MB.',true);event.target.value='';return;}
             const url=URL.createObjectURL(file);gaLogoIsBusy=true;document.getElementById('ga-save-logo').disabled=true;
             try{
@@ -3843,7 +4215,7 @@
             finally{URL.revokeObjectURL(url);gaLogoIsBusy=false;document.getElementById('ga-save-logo').disabled=!gaCompanySettingsReady;}
         };
         window.gaSaveLogo=async()=>{
-            if(currentUser?.role!=='admin'||!gaCompanySettingsReady||gaLogoIsBusy||!gaValidBrand(gaBrandDraft))return;
+            if(!gaIsSuperAdmin()||!gaCompanySettingsReady||gaLogoIsBusy||!gaValidBrand(gaBrandDraft))return;
             const btn=document.getElementById('ga-save-logo');gaLogoIsBusy=true;btn.disabled=true;gaStatus('ga-logo-status','Menyimpan logo...');
             const data={...gaBrandDraft};
             try{
@@ -3854,18 +4226,18 @@
             finally{gaLogoIsBusy=false;btn.disabled=false;}
         };
         window.gaAddOffice=(point={name:'',lat:'',lng:'',radius:100})=>{
-            if(currentUser?.role!=='admin')return;
+            if(!gaIsSuperAdmin())return;
             const list=document.getElementById('ga-office-list');
             if(list.children.length>=30){gaStatus('ga-office-status','Maksimal 30 lokasi.',true);return;}
             const row=document.createElement('div');row.className='ga-office-item';
-            row.innerHTML='<div class="flex items-center justify-between gap-2"><span class="text-xs font-black text-amber-800">Titik kantor</span><button type="button" class="ga-remove-office text-xs font-bold text-red-600 px-2 py-2" aria-label="Hapus lokasi"><i class="fas fa-trash mr-1"></i> Hapus</button></div><label class="ga-field-label">Nama lokasi<input class="ga-input ga-name" placeholder="Contoh: Head Office" maxlength="100"></label><div class="ga-office-grid"><label class="ga-field-label">Latitude<input class="ga-input ga-lat" type="number" inputmode="decimal" step="any" min="-90" max="90" placeholder="-6.123456"></label><label class="ga-field-label">Longitude<input class="ga-input ga-lng" type="number" inputmode="decimal" step="any" min="-180" max="180" placeholder="106.123456"></label></div><label class="ga-field-label">Radius (meter)<input class="ga-input ga-radius" type="number" inputmode="numeric" min="1" max="100000" step="1"></label><button type="button" class="ga-map-link text-xs font-bold text-amber-800 py-2"><i class="fas fa-map mr-1"></i> Cek titik di peta</button>';
+            row.innerHTML='<div class="flex items-center justify-between gap-2"><span class="text-xs font-black text-amber-800">Titik kantor</span><button type="button" class="ga-remove-office text-xs font-bold text-red-600 px-2 py-2" aria-label="Hapus lokasi"><i class="fas fa-trash mr-1"></i> Hapus</button></div><label class="ga-field-label">Nama lokasi<input class="ga-input ga-name" placeholder="Contoh: Head Office" maxlength="100"></label><div class="ga-office-grid"><label class="ga-field-label">Latitude<input class="ga-input ga-lat" type="text" inputmode="decimal" step="any" min="-90" max="90" placeholder="-6.123456"></label><label class="ga-field-label">Longitude<input class="ga-input ga-lng" type="text" inputmode="decimal" step="any" min="-180" max="180" placeholder="106.123456"></label></div><label class="ga-field-label">Radius (meter)<input class="ga-input ga-radius" type="number" inputmode="numeric" min="1" max="100000" step="1"></label><button type="button" class="ga-map-link text-xs font-bold text-amber-800 py-2"><i class="fas fa-map mr-1"></i> Cek titik di peta</button>';
             for(const [cls,k] of [['.ga-name','name'],['.ga-lat','lat'],['.ga-lng','lng'],['.ga-radius','radius']])row.querySelector(cls).value=point[k]??'';
             row.querySelector('.ga-remove-office').onclick=()=>{row.remove();gaStatus('ga-office-status','Perubahan belum disimpan.');};
             row.querySelector('.ga-map-link').onclick=()=>{const lat=row.querySelector('.ga-lat').value,lng=row.querySelector('.ga-lng').value;const found=gaNormalizeOffices([{name:'Peta',lat,lng,radius:1}]);if(!found){gaStatus('ga-office-status','Isi koordinat yang valid terlebih dahulu.',true);return;}window.open('https://www.google.com/maps?q='+encodeURIComponent(found[0].lat+','+found[0].lng),'_blank','noopener,noreferrer');};
             list.appendChild(row);
         };
         window.gaSaveOffices=async()=>{
-            if(currentUser?.role!=='admin'||!gaCompanySettingsReady||gaOfficeIsBusy)return;
+            if(!gaIsSuperAdmin()||!gaCompanySettingsReady||gaOfficeIsBusy)return;
             const raw=[...document.querySelectorAll('#ga-office-list .ga-office-item')].map(row=>({name:row.querySelector('.ga-name').value.trim(),lat:row.querySelector('.ga-lat').value,lng:row.querySelector('.ga-lng').value,radius:row.querySelector('.ga-radius').value}));
             if(raw.some(p=>!p.name)){gaStatus('ga-office-status','Nama setiap lokasi wajib diisi.',true);return;}
             const points=gaNormalizeOffices(raw);
@@ -3884,6 +4256,9 @@
         document.addEventListener('DOMContentLoaded', () => {
             try { updateClock(); } catch(e) { console.warn(e); }
             gaInitCompany();
+            gaRegisterPWA();
+            gaInstallReady=true;gaUpdateInstall();
+            if(!gaKnownInstalled())setTimeout(()=>gaShowInstall(),1200);
             initRealtimeSync();
             if(window.GA_DEMO){
                 document.getElementById('ga-login-form').classList.add('hidden-element');
@@ -3896,5 +4271,52 @@
             }
         }, {once:true});
     </script>
+<!-- Insert immediately before closing body in the PRODUCTION Attendance HTML. -->
+<script type="module">
+(() => {
+  const leaveURL=new URL('https://newglobalaviation2026.github.io/Leaves-Global-Aviation/');
+  let launch=null;
+  const original=window.openGALeave;
+  window.openGALeave=async function(){
+    const frame=document.getElementById('external-frame');
+    // Keep the Super Admin's enable/disable and alternate URL behavior.
+    let configured;
+    try{configured=new URL(window.GA_CONFIG.leaveUrl);}catch{return original?.();}
+    const official=configured.origin===leaveURL.origin&&['/Leaves-Global-Aviation/','/Leaves-Global-Aviation','/Leaves-Global-Aviation/index.html'].includes(configured.pathname)&&!configured.username&&!configured.password;
+    if(!official||window.GA_DEMO||!window.fbAuth?.currentUser||!frame)return original?.();
+    const user=window.fbAuth.currentUser;
+    try{
+      const claims=(await user.getIdTokenResult()).claims;
+      if(claims.attendanceTenant!=='global-aviation-attendance'||claims.attendanceRole!=='user')return original?.();
+      // Allow SSO only to the known official Leave app, never to a configurable arbitrary URL.
+      const nonce=crypto.randomUUID();
+      launch={nonce,uid:user.uid,expires:Date.now()+120000,busy:false};
+      const url=new URL(leaveURL);url.searchParams.set('attendance_sso',nonce);
+      window.openWebView(url.href,'MENU CUTI');
+    }catch(e){if(typeof showCustomAlert==='function')showCustomAlert('Tidak dapat membuka Cuti: '+e.message);else alert('Tidak dapat membuka Cuti: '+e.message);}
+  };
+  window.addEventListener('message',async e=>{
+    const frame=document.getElementById('external-frame'), state=launch;
+    if(!state||!frame||e.origin!==leaveURL.origin||e.source!==frame.contentWindow||e.data?.nonce!==state.nonce)return;
+    if(e.data.type==='GA_LEAVE_CLOSE'){launch=null;window.closeWebView();return;}
+    if(e.data.type!=='GA_LEAVE_READY'||state.busy||Date.now()>state.expires||window.fbAuth?.currentUser?.uid!==state.uid)return;
+    state.busy=true;
+    try{
+      const {getFunctions,httpsCallable}=await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-functions.js');
+      const f=getFunctions(window.fbAuth.app,'asia-southeast2');
+      const result=await httpsCallable(f,'leaveSso')({});
+      if(launch!==state||window.fbAuth?.currentUser?.uid!==state.uid||frame.contentWindow!==e.source)return;
+      e.source.postMessage({type:'GA_LEAVE_TOKEN',nonce:state.nonce,token:result.data.token},leaveURL.origin);
+    }catch(err){
+      if(launch===state)e.source.postMessage({type:'GA_LEAVE_ERROR',nonce:state.nonce,message:err.message||'SSO gagal.'},leaveURL.origin);
+    }
+  });
+  const close=window.closeWebView;
+  window.closeWebView=function(){launch=null;return close?.();};
+  const logout=window.handleLogout;
+  window.handleLogout=function(){if(launch){launch=null;close?.();}return logout?.();};
+})();
+</script>
+
 </body>
 </html>
