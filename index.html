@@ -1,6 +1,20 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
+<!-- GA_FRESH_OPEN_V1: network-fresh top-level entry, preserving all app/session parameters. -->
+<script>
+(function(){
+  if(window.top!==window.self||navigator.onLine===false)return;
+  try{
+    const u=new URL(location.href), key='_ga_fresh';
+    if(u.searchParams.has(key)){u.searchParams.delete(key);history.replaceState(history.state,'',u.href);return;}
+    if(u.searchParams.has('attendance_sso'))return;
+    u.searchParams.set(key,Date.now().toString(36)+'-'+Math.random().toString(36).slice(2));
+    location.replace(u.href);
+  }catch(e){console.warn('Fresh navigation unavailable',e);}
+})();
+</script>
+
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Global Aviation | Attendance System</title>
@@ -3932,7 +3946,7 @@
         });
         async function gaRegisterPWA(){
             if(window.GA_DEMO||!('serviceWorker' in navigator)||!window.isSecureContext)return;
-            try{await navigator.serviceWorker.register('./sw.js',{scope:'./'});}catch(err){console.warn('PWA service worker:',err);}
+            try{await navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'});}catch(err){console.warn('PWA service worker:',err);}
         }
 
         // JEBAKAN TOMBOL BACK (MOBILE)
@@ -4333,7 +4347,7 @@
    const {setPersistence,browserSessionPersistence}=await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js");
    await setPersistence(auth,browserSessionPersistence);
    if(auth.currentUser?.uid!==user.uid)throw Error("Sesi berubah.");
-   active=true;const url=new URL(hr);url.searchParams.set("attendance","1");window.openWebView(url.href,"HR & CV PERSONNEL");
+   active=true;const url=new URL(hr);url.searchParams.set("attendance","1");url.searchParams.set("_ga_fresh",crypto.randomUUID());window.openWebView(url.href,"HR & CV PERSONNEL");
   }catch(e){notice(e.message)}finally{opening=false}
  };
  const close=window.closeWebView,logout=window.handleLogout;
