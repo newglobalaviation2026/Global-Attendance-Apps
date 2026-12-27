@@ -4285,7 +4285,10 @@
                 document.getElementById('login-text').textContent='SERVER BELUM DIKONFIGURASI';
             }
         }, {once:true});
-    </script>
+    
+// GA_LIVE_RELEASE_V1: reload only from this application's verified safe state.
+window.gaReleaseSafeToReload=(visible)=>{try{return !!(false)}catch(_){return false}};
+</script>
 <!-- Insert immediately before closing body in the PRODUCTION Attendance HTML. -->
 <script>
 (() => {
@@ -4355,6 +4358,74 @@
  window.closeWebView=function(){const result=close?.();void reset();return result};
  window.handleLogout=async function(){if(active)close?.();await reset();return logout?.()};
  window.addEventListener("message",e=>{const f=document.getElementById("external-frame");if(active&&e.origin===hr.origin&&e.source===f?.contentWindow&&e.data?.type==="GA_HR_CLOSE")window.closeWebView()});
+})();
+</script>
+<script id="ga-live-release-v1">
+/* GA_LIVE_RELEASE_V1: public release check, no user data access. */
+(function(){
+ 'use strict';
+ if(window.top!==window.self||new URL(location.href).searchParams.has('attendance_sso'))return;
+ if(window.gaLiveReleaseStarted)return;window.gaLiveReleaseStarted=true;
+ let baseline=null,pending=null,checking=false,lastCheck=0,lastActivity=Date.now(),reloading=false,notice=null,method='HEAD',printing=false;
+ const interval=30000,idle=15000;
+ function visible(id){const e=typeof id==='string'?document.getElementById(id):id;return !!(e&&e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden'&&getComputedStyle(e).display!=='none'&&!e.closest('[hidden],.hidden,.hidden-element,[aria-hidden="true"]')&&(e.tagName!=='DIALOG'||e.open))}
+ function blocked(){
+   if(document.visibilityState!=='visible'||navigator.onLine===false||printing||Date.now()-lastActivity<idle)return true;
+   const focused=document.activeElement;if(focused?.matches('input,select,textarea,[contenteditable="true"]'))return true;
+   if([...document.querySelectorAll('dialog[open], [aria-modal="true"], [role="alertdialog"], .modal.open, .modal-overlay, .modal, [id$="-modal"], [id$="Modal"], #webview-container')].some(visible))return true;
+   if([...document.querySelectorAll('input[type="file"]')].some(e=>visible(e)&&e.files?.length))return true;
+   if(document.body?.classList.contains('print-preview')||document.body?.classList.contains('cv-print'))return true;
+   try{return typeof window.gaReleaseSafeToReload!=='function'||window.gaReleaseSafeToReload(visible)!==true}catch(_){return true}
+ }
+ function showNotice(){
+   if(notice||!document.body)return;
+   notice=document.createElement('div');notice.id='ga-release-status';notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');
+   notice.style.cssText='position:fixed;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);max-width:calc(100vw - 24px);width:max-content;padding:9px 14px;border-radius:12px;background:#201b15;color:#fff;border:1px solid #bd9b58;font:500 12px/1.4 system-ui,sans-serif;box-shadow:0 4px 20px #0003;z-index:10000;pointer-events:none;text-align:center';
+   document.body.append(notice);
+   notice.textContent='Update available. It will apply the next time you open this application.';
+ }
+ function apply(){
+   if(!pending||reloading||blocked())return;
+   reloading=true;
+   if(notice)notice.textContent='Updating to the latest version…';
+   try{const u=new URL(location.href);u.searchParams.set('_ga_fresh',Date.now().toString(36)+'-'+Math.random().toString(36).slice(2));location.replace(u.href)}catch(_){reloading=false}
+ }
+ async function version(){
+   const u=new URL(location.pathname,location.origin);
+   if(u.pathname.endsWith('/'))u.pathname+='index.html';
+   u.searchParams.set('_ga_release_check',Date.now().toString(36));
+   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
+   try{
+     const r=await fetch(u.href,{method,cache:'no-store',credentials:'omit',redirect:'error',signal:controller.signal});
+     if(!r.ok){if(method==='HEAD'&&[403,405,501].includes(r.status)){method='GET';baseline=null}return null}
+     if(!/^text\/html(?:;|$)/i.test(r.headers.get('content-type')||''))return null;
+     const tag=r.headers.get('etag'),modified=r.headers.get('last-modified');
+     if(tag||modified)return 'http:'+String(tag||'')+'|'+String(modified||'');
+     if(method==='HEAD'){method='GET';baseline=null;return null}
+     const content=await r.arrayBuffer(),hash=await crypto.subtle.digest('SHA-256',content);
+     return 'sha256:'+Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,'0')).join('');
+   }finally{clearTimeout(timer)}
+ }
+ async function check(force=false){
+   if(checking||reloading||document.visibilityState!=='visible'||navigator.onLine===false)return;
+   const now=Date.now();if(now-lastCheck<(force?4000:interval-1000))return;
+   checking=true;lastCheck=now;
+   try{
+     const latest=await version();if(!latest)return;
+     if(baseline===null){baseline=latest;return}
+     if(latest===baseline){pending=null;notice?.remove();notice=null;return}
+     pending=latest;showNotice();apply();
+   }catch(_){/* Keep current page if offline or deployment is incomplete. */}
+   finally{checking=false}
+ }
+ for(const name of ['pointerdown','keydown','input','change','touchstart','submit'])document.addEventListener(name,()=>{lastActivity=Date.now()},{capture:true,passive:true});
+ window.addEventListener('beforeprint',()=>{printing=true});window.addEventListener('afterprint',()=>{printing=false;lastActivity=Date.now()});
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){void check(true);apply()}});
+ window.addEventListener('pageshow',()=>{void check(true);apply()});
+ window.addEventListener('focus',()=>{void check(true);apply()});
+ window.addEventListener('online',()=>{void check(true);apply()});
+ setInterval(()=>{void check();apply()},3000);
+ void check(true);
 })();
 </script>
 </body>
