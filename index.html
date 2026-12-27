@@ -1,6 +1,60 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
+<style id="ga-native-fade-v2">
+@view-transition{navigation:auto}
+::view-transition-old(root),::view-transition-new(root){animation-duration:140ms;animation-timing-function:ease-out}
+@media(prefers-reduced-motion:reduce){::view-transition-old(root),::view-transition-new(root){animation-duration:0ms!important}}
+</style>
+<script id="ga-crew-return-v2">
+(function(){
+'use strict';
+const portal=new URL('../Crew-Room/',location.href),url=new URL(location.href),token=url.searchParams.get('ga_crew_return'),marker='__gaCrewReturnV2';
+let ticket=null,leaving=false;
+window.addEventListener('pageshow',event=>{if(event.persisted)leaving=false});
+try{if(token&&!url.searchParams.has('attendance_sso')){
+  const candidate=JSON.parse(sessionStorage.getItem('gaCrewReturn:'+token)||'null');
+  if(candidate&&candidate.path===url.pathname.split('/')[1].toLowerCase()&&Date.now()-candidate.created>=0&&Date.now()-candidate.created<86400000)ticket=candidate;
+}}catch(_){}
+function isPortal(value){try{const u=new URL(value,location.href);return u.origin===portal.origin&&/^\/Crew-Room\/(?:index\.html)?$/i.test(u.pathname)}catch(_){return false}}
+window.gaHasCrewReturn=()=>!!ticket;
+// Older browsers lack the Navigation API. Tag only object history states for
+// portal-launched documents; do not guess a delta when a state is untracked.
+if(ticket&&!window.navigation?.traverseTo){
+  try{
+    const replace=history.replaceState.bind(history),push=history.pushState.bind(history);
+    const tracked=s=>s&&typeof s==='object'&&s[marker]?.token===token&&Number.isInteger(s[marker].offset)&&s[marker].offset>=0&&s[marker].offset<100;
+    const decorate=(s,offset)=>s===null||typeof s==='object'&&!Array.isArray(s)?{...(s||{}),[marker]:{token,offset}}:s;
+    if(!tracked(history.state)&&isPortal(document.referrer))replace(decorate(history.state,0),'');
+    if(tracked(history.state)){
+      history.replaceState=function(s,...args){const prev=history.state;return replace(tracked(prev)?decorate(s,prev[marker].offset):s,...args)};
+      history.pushState=function(s,...args){const prev=history.state;return push(tracked(prev)?decorate(s,prev[marker].offset+1):s,...args)};
+    }
+  }catch(_){}
+}
+window.gaReturnToCrew=function(fallback=portal.href){
+  if(leaving)return;leaving=true;
+  const safeFallback=()=>location.replace(ticket?portal.href:fallback);
+  if(ticket){
+    try{
+      const nav=window.navigation;
+      if(ticket.key&&nav?.traverseTo&&nav.entries().some(e=>e.key===ticket.key&&isPortal(e.url)&&e.index<nav.currentEntry.index)){
+        nav.traverseTo(ticket.key).finished.catch(safeFallback);return;
+      }
+      const state=history.state?.[marker];
+      if(state?.token===token&&Number.isInteger(state.offset)&&state.offset>=0&&state.offset<100&&history.length>state.offset+1){history.go(-(state.offset+1));return;}
+    }catch(_){}
+  }
+  safeFallback();
+};
+document.addEventListener('click',event=>{
+  if(!ticket||event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+  const a=event.target?.closest?.('a[href]');
+  if(a&&(!a.target||a.target==='_self')&&!a.hasAttribute('download')&&isPortal(a.href)){event.preventDefault();window.gaReturnToCrew();}
+});
+})();
+</script>
+
 <!-- GA_FRESH_OPEN_V1: network-fresh top-level entry, preserving all app/session parameters. -->
 <script>
 (function(){
@@ -3964,7 +4018,7 @@
             askConfirm('Apakah Anda yakin ingin keluar dari aplikasi GA Attendance?', function() {
                 // Jika klik "Ya", nonaktifkan jebakan dan mundurkan history
                 exitTrapActive = false;
-                window.history.go(-2);
+                if(window.gaHasCrewReturn())window.gaReturnToCrew();else window.history.go(-2);
             });
         });
 
