@@ -1,0 +1,26 @@
+name: Attendance WIF verification (staging)
+on:
+  push:
+    branches: [attendance-registration-20261228]
+    paths: ['.github/workflows/attendance-wif-check.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository_id == '1489287251' && github.ref == 'refs/heads/attendance-registration-20261228' && vars.GA_ATTENDANCE_WIF_READY == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: google-github-actions/auth@v3
+        with:
+          project_id: e-project-aviation
+          workload_identity_provider: projects/1088018913837/locations/global/workloadIdentityPools/ga-attendance-github/providers/github-attendance
+          service_account: ga-attendance-deployer@e-project-aviation.iam.gserviceaccount.com
+      - uses: google-github-actions/setup-gcloud@v3
+      - name: Verify read-only Cloud Functions access
+        run: gcloud functions list --project=e-project-aviation --regions=asia-southeast2 --format='table(name,state)' 
