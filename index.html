@@ -1219,6 +1219,8 @@ document.addEventListener('click',event=>{
         window.gaStartBrandListener = () => onSnapshot(doc(db,'artifacts',appId,'public','data','settings','branding'),snap=>{
             window.gaReceiveBrand?.(snap.exists()?snap.data():null);
         },err=>console.warn('Logo publik belum tersedia:',err.code));
+        window.gaStartOpsListener=(next,err)=>onSnapshot(doc(db,'gaConsecutiveSettings','branding'),{includeMetadataChanges:true},next,err);
+        window.gaReadOpsLogo=()=>getDocFromServer(doc(db,'gaConsecutiveSettings','branding'));
         window.gaConnectBrand?.();
         window.fbLogin = async (username, password) => {
             const u = username.trim().toLowerCase();
@@ -3536,7 +3538,7 @@ document.addEventListener('click',event=>{
             }
 
             const userData = users.find(u => u.id == s.userId);
-            const profilePic = userData && userData.profilePic ? userData.profilePic : gaBrand.logo;
+            const profilePic = userData && userData.profilePic ? userData.profilePic : (gaOpsBrand?.logoOr(gaBrand.logo)||gaBrand.logo);
             const checkInTime = formatTime(s.checkIn.time);
             const checkOutTime = s.checkOut ? formatTime(s.checkOut.time) : 'AKTIF';
             
@@ -3885,7 +3887,8 @@ document.addEventListener('click',event=>{
                 } else { employeeName = rawNameQuery; }
             }
             
-            let html = '<html><head><title>Laporan Kehadiran GA Attendance</title><style>body{font-family:sans-serif;padding:30px;color:#333}table{width:100%;border-collapse:collapse;margin-top:20px}th,td{border:1px solid #ccc;padding:8px;font-size:10px;vertical-align:top}th{background-color:#f8f9fa;text-align:center;font-size:10px}td{text-align:center}.header{text-align:center;border-bottom:2px solid #333;padding-bottom:10px;margin-bottom:30px}.header h1{font-size:14px;margin:10px 0}.header p{font-size:12px;margin:5px 0}.footer-container{margin-top:60px;width:100%;display:block;page-break-inside:avoid;font-size:11px}.footer-box{width:250px;text-align:center;float:left}.footer-box.right{float:right}.footer-box p{margin:5px 0}.remarks-cell{white-space:pre-wrap;word-wrap:break-word;max-width:250px;text-align:left}.logo-container{text-align:center;margin-bottom:10px}.logo-container img{height:70px;width:auto;clip-path:inset(3px)}.signature-img{height:80px;width:auto;margin:10px auto;display:block;}</style></head><body><div class="logo-container"><img src="' + gaBrand.logo + '" style="border-radius:' + gaShapeRadius(gaBrand.shape) + '" alt="Logo Global Aviation"></div><div class="header"><h1>LAPORAN KEHADIRAN KARYAWAN</h1><p>Sistem Global Aviation Attendance System</p><p>Periode: ' + formatLongIndo(startVal) + ' s/d ' + formatLongIndo(endVal) + '</p></div><table><thead><tr><th>No</th><th>Nama Karyawan</th><th>Divisi</th><th>Jabatan</th><th>Tanggal Check In</th><th>Check In</th><th>Tanggal Check Out</th><th>Check Out</th><th>Total Waktu Tugas</th><th>Type of Work/Duty Function</th><th>Detail Pekerjaan</th></tr></thead><tbody>';
+            const reportLogo=gaOpsBrand?await gaOpsBrand.freshLogo(gaBrand.logo):gaBrand.logo;
+            let html = '<html><head><title>Laporan Kehadiran GA Attendance</title><style>body{font-family:sans-serif;padding:30px;color:#333}table{width:100%;border-collapse:collapse;margin-top:20px}th,td{border:1px solid #ccc;padding:8px;font-size:10px;vertical-align:top}th{background-color:#f8f9fa;text-align:center;font-size:10px}td{text-align:center}.header{text-align:center;border-bottom:2px solid #333;padding-bottom:10px;margin-bottom:30px}.header h1{font-size:14px;margin:10px 0}.header p{font-size:12px;margin:5px 0}.footer-container{margin-top:60px;width:100%;display:block;page-break-inside:avoid;font-size:11px}.footer-box{width:250px;text-align:center;float:left}.footer-box.right{float:right}.footer-box p{margin:5px 0}.remarks-cell{white-space:pre-wrap;word-wrap:break-word;max-width:250px;text-align:left}.logo-container{text-align:center;margin-bottom:10px}.logo-container img{max-height:70px;max-width:180px;width:auto;height:auto;object-fit:contain}.signature-img{height:80px;width:auto;margin:10px auto;display:block;}</style></head><body><div class="logo-container"><img src="' + reportLogo + '" style="border-radius:0;object-fit:contain" alt="Logo Global Aviation"></div><div class="header"><h1>LAPORAN KEHADIRAN KARYAWAN</h1><p>Sistem Global Aviation Attendance System</p><p>Periode: ' + formatLongIndo(startVal) + ' s/d ' + formatLongIndo(endVal) + '</p></div><table><thead><tr><th>No</th><th>Nama Karyawan</th><th>Divisi</th><th>Jabatan</th><th>Tanggal Check In</th><th>Check In</th><th>Tanggal Check Out</th><th>Check Out</th><th>Total Waktu Tugas</th><th>Type of Work/Duty Function</th><th>Detail Pekerjaan</th></tr></thead><tbody>';
 
             filtered.forEach((s, i) => {
                 const dIn = new Date(Number(s.checkIn.timestamp)),
@@ -4035,6 +4038,15 @@ document.addEventListener('click',event=>{
         });
 
         // COMPANY BRANDING AND OFFICE SETTINGS
+        // Shared operational logo. Read-only: never writes branding or operational records.
+function createGAOperationalLogo({watch,read,onChange=()=>{}}){
+  let logo='',rev=-1;
+  function accept(s){const data=(typeof s.exists==='function'?s.exists():s.exists)?s.data():null;const nextRev=data?.rev??0;if(!Number.isInteger(nextRev)||nextRev<rev)return;const v=data?.logo;const next=typeof v==='string'&&v.length<=200000&&/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v)?v:'';rev=nextRev;if(next!==logo){logo=next;onChange();}}
+  try{watch(s=>{if(!s.metadata?.fromCache&&!s.metadata?.hasPendingWrites)accept(s)},()=>{});}catch{}
+  return Object.freeze({logoOr:fallback=>logo||fallback||'',async freshLogo(fallback=''){try{accept(await read());}catch{}return logo||fallback;}});
+}
+
+        let gaOpsBrand=null;
         const gaDefaultLogo=document.querySelector('[data-company-logo]').src;
         const gaShapes=['rounded','circle','square','original'];
         let gaBrand={logo:gaDefaultLogo,shape:'rounded'}, gaBrandDraft={...gaBrand};
@@ -4089,14 +4101,15 @@ document.addEventListener('click',event=>{
             if(!gaValidBrand(brand))return;
             const changed=gaBrand.logo!==brand.logo||gaBrand.shape!==brand.shape;
             gaBrand={logo:brand.logo,shape:brand.shape};
-            document.querySelectorAll('[data-company-logo]').forEach(img=>img.src=gaBrand.logo);
-            document.querySelectorAll('[data-company-logo-frame]').forEach(el=>el.dataset.shape=gaBrand.shape);
+            document.querySelectorAll('[data-company-logo]').forEach(img=>img.src=gaOpsBrand?.logoOr(gaBrand.logo)||gaBrand.logo);
+            document.querySelectorAll('[data-company-logo-frame]').forEach(el=>el.dataset.shape=gaOpsBrand?.logoOr('')?'original':gaBrand.shape);
             if(changed||!gaManifestURL)initPWA();
         }
         window.gaReceiveBrand=brand=>gaApplyBrand(gaValidBrand(brand)?brand:{logo:gaDefaultLogo,shape:'rounded'});
         window.gaConnectBrand=()=>{
             if(gaBrandConnectStarted || !window.gaStartBrandListener)return;
             gaBrandConnectStarted=true;gaBrandUnsubscribe=window.gaStartBrandListener();
+            if(window.gaStartOpsListener&&window.gaReadOpsLogo)gaOpsBrand=createGAOperationalLogo({watch:window.gaStartOpsListener,read:window.gaReadOpsLogo,onChange:()=>gaApplyBrand(gaBrand)});
         };
         async function gaInitCompany(){
             gaApplyBrand(gaBrand);
