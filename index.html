@@ -220,6 +220,22 @@ document.addEventListener('click',event=>{
                 </button>
                 
             </form>
+            <div id="ga-register-entry" class="mt-4"><button type="button" class="ga-outline-button w-full py-3 rounded-xl font-bold text-xs" onclick="gaRegisterToggle(true)">REGISTER KARYAWAN</button></div>
+            <form id="ga-register-form" class="hidden-element space-y-3 mt-4 border border-slate-100 rounded-2xl p-4 bg-slate-50" onsubmit="gaRegisterSubmit(event)">
+                <h3 class="font-black text-slate-800 text-sm">Pendaftaran Karyawan Absensi</h3>
+                <p class="text-xs text-slate-500">Khusus Absensi Global Aviation. Akun aktif setelah disetujui Admin Absensi.</p>
+                <label class="ga-field-label" for="ga-reg-name">Nama lengkap</label><input id="ga-reg-name" class="ga-input" type="text" autocomplete="name" maxlength="100"  required>
+<label class="ga-field-label" for="ga-reg-username">Username (3–30 karakter)</label><input id="ga-reg-username" class="ga-input" type="text" autocomplete="username" maxlength="30" pattern="[a-zA-Z0-9._-]{3,30}" autocapitalize="none" required>
+<label class="ga-field-label" for="ga-reg-email">Email aktif</label><input id="ga-reg-email" class="ga-input" type="email" autocomplete="email" maxlength="200"  required>
+<label class="ga-field-label" for="ga-reg-rank">Rank</label><input id="ga-reg-rank" class="ga-input" type="text" autocomplete="off" maxlength="100"  required>
+<label class="ga-field-label" for="ga-reg-jabatan">Jabatan</label><input id="ga-reg-jabatan" class="ga-input" type="text" autocomplete="organization-title" maxlength="100"  required>
+<label class="ga-field-label" for="ga-reg-divisi">Divisi</label><input id="ga-reg-divisi" class="ga-input" type="text" autocomplete="organization" maxlength="100"  required>
+<label class="ga-field-label" for="ga-reg-password">Password (minimal 12 karakter)</label><input id="ga-reg-password" class="ga-input" type="password" autocomplete="new-password" maxlength="128" minlength="12" required>
+<label class="ga-field-label" for="ga-reg-confirm">Konfirmasi password</label><input id="ga-reg-confirm" class="ga-input" type="password" autocomplete="new-password" maxlength="128" minlength="12" required>
+                <button id="ga-reg-submit" type="submit" class="ga-gold-button w-full py-3 rounded-xl text-xs font-bold">DAFTAR</button>
+                <p id="ga-reg-status" role="status" aria-live="polite" class="text-xs text-slate-600"></p>
+                <button type="button" class="w-full text-xs text-slate-500 font-bold" onclick="gaRegisterToggle(false)">Kembali ke Login</button>
+            </form>
             <form id="ga-forgot-form" class="hidden-element space-y-3 mt-4 border border-slate-100 rounded-2xl p-4 bg-slate-50" onsubmit="gaEmployeeForgot(event)">
                 <h3 class="font-black text-slate-800 text-sm">Reset Password Karyawan</h3>
                 <p class="text-xs text-slate-500">Khusus karyawan yang akun Absensi dan Cuti sudah terhubung. Gunakan email Cuti terdaftar.</p>
@@ -292,6 +308,7 @@ document.addEventListener('click',event=>{
                         <button onclick="openUserForm()" class="bg-blue-600 text-white px-4 py-2 rounded-xl text-[10px] font-black shadow-lg">ADD NEW USER</button>
                     </div>
                 </div>
+                <section class="ga-settings-card"><h3>Pendaftaran Karyawan</h3><p class="ga-help">Periksa identitas karyawan sebelum menyetujui akun. Tidak terhubung ke Crew Room.</p><button type="button" id="ga-registration-refresh" class="ga-outline-button py-2 px-3 rounded-xl text-xs font-bold" onclick="gaRegistrationList()">Muat Pendaftaran</button><p id="ga-registration-status" role="status" class="ga-status"></p><div id="ga-registration-list" class="space-y-2"></div></section>
                 <div id="user-list-container" class="space-y-8 pb-10"></div>
             </div>
 
@@ -1246,6 +1263,7 @@ document.addEventListener('click',event=>{
         window.fbLogout = () => signOut(auth);
         window.fbChangePassword = p => updatePassword(auth.currentUser,p);
         window.fbReauth = async p => {await reauthenticateWithCredential(auth.currentUser,EmailAuthProvider.credential(auth.currentUser.email,p));await auth.currentUser.getIdToken(true);};
+        window.fbAttendanceRegister=(action,data)=>httpsCallable(fn,'attendanceRegistration')({action,data});
         window.fbEmployeeReset = email => httpsCallable(fn,'attendanceEmployeeReset')({email});
         window.fbAccount = async (action,data) => {await gaLicenseGuard.requireActive();return httpsCallable(fn,'attendanceAccount')({action,data});};
         window.fbUpload = async (value, folder) => {
@@ -1372,11 +1390,58 @@ document.addEventListener('click',event=>{
         };
 
         window.gaToggleForgot = open => {
+            if(open)window.gaRegisterToggle(false);
             const panel=document.getElementById('ga-forgot-form');
             panel.classList.toggle('hidden-element',!open);
             document.getElementById('ga-forgot-open').setAttribute('aria-expanded',String(open));
             if(open)document.getElementById('ga-forgot-email').focus();
             else {document.getElementById('ga-forgot-email').value='';document.getElementById('ga-forgot-status').textContent='';}
+        };
+        window.gaRegisterToggle=open=>{
+            const form=document.getElementById('ga-register-form');
+            form.classList.toggle('hidden-element',!open);
+            document.getElementById('ga-login-form').classList.toggle('hidden-element',open);
+            document.getElementById('ga-register-entry').classList.toggle('hidden-element',open);
+            document.getElementById('ga-forgot-form').classList.add('hidden-element');
+            if(open){document.getElementById('ga-reg-name').focus();}
+            else{form.reset();document.getElementById('ga-reg-status').textContent='';}
+        };
+        window.gaRegisterSubmit=async event=>{
+            event.preventDefault();const form=event.currentTarget,btn=document.getElementById('ga-reg-submit'),status=document.getElementById('ga-reg-status');
+            if(btn.disabled||!form.reportValidity())return;
+            const data=Object.fromEntries(['name','username','email','rank','jabatan','divisi','password'].map(k=>[k,document.getElementById('ga-reg-'+k).value]));
+            if(data.password!==document.getElementById('ga-reg-confirm').value){status.textContent='Konfirmasi password tidak sama.';return;}
+            if(typeof window.fbAttendanceRegister!=='function'){status.textContent='Server pendaftaran belum siap. Coba lagi.';return;}
+            btn.disabled=true;status.textContent='Mengirim pendaftaran...';
+            try{await window.fbAttendanceRegister('submit',data);form.reset();status.textContent='Pendaftaran berhasil dikirim. Tunggu persetujuan Admin Absensi sebelum login.';}
+            catch(e){status.textContent=['functions/invalid-argument','functions/already-exists','functions/resource-exhausted','functions/failed-precondition'].includes(e.code)?e.message:'Pendaftaran belum berhasil. Hubungi Admin atau coba lagi nanti.';}
+            finally{document.getElementById('ga-reg-password').value='';document.getElementById('ga-reg-confirm').value='';btn.disabled=false;}
+        };
+        let gaRegistrationEpoch=0;
+        window.gaRegistrationList=async()=>{
+            if(currentUser?.role!=='admin'||window.GA_DEMO)return;
+            const epoch=++gaRegistrationEpoch,uid=window.fbAuth?.currentUser?.uid,container=document.getElementById('ga-registration-list'),status=document.getElementById('ga-registration-status'),btn=document.getElementById('ga-registration-refresh');
+            const valid=()=>epoch===gaRegistrationEpoch&&uid&&window.fbAuth?.currentUser?.uid===uid&&currentUser?.role==='admin';
+            container.replaceChildren();btn.disabled=true;status.textContent='Memuat...';
+            try{
+                const result=await window.fbAttendanceRegister('list',{});
+                if(!valid())return;
+                const rows=result.data.requests||[];status.textContent=rows.length?'Pendaftaran menunggu keputusan: '+rows.length:'Tidak ada pendaftaran pending.';
+                for(const row of rows){
+                    const card=document.createElement('div');card.className='border border-slate-200 rounded-xl p-3 bg-white';
+                    const name=document.createElement('strong');name.className='text-sm';name.textContent=row.name;
+                    const info=document.createElement('p');info.className='text-xs text-slate-500 my-2';info.textContent=[row.username,row.email,row.rank,row.jabatan,row.divisi].join(' · ');
+                    card.append(name,info);
+                    for(const decision of ['approve','reject']){
+                        if(row.status!=='pending'&&row.status!==decision+'ing')continue;
+                        const action=document.createElement('button');action.type='button';action.className=(decision==='approve'?'ga-gold-button':'ga-outline-button')+' px-3 py-2 mr-2 rounded-xl text-xs font-bold';action.textContent=decision==='approve'?'Setujui':'Tolak';
+                        action.onclick=async()=>{if(!valid()||!confirm((decision==='approve'?'Setujui':'Tolak')+' pendaftaran '+row.name+'?'))return;for(const b of card.querySelectorAll('button'))b.disabled=true;try{await window.fbAttendanceRegister('review',{id:row.id,decision});if(valid())await window.gaRegistrationList();}catch(e){if(valid()){status.textContent='Gagal memproses. Silakan muat ulang daftarnya.';for(const b of card.querySelectorAll('button'))b.disabled=false;}}};
+                        card.append(action);
+                    }
+                    container.append(card);
+                }
+            }catch(e){if(valid())status.textContent='Pendaftaran belum dapat dimuat. Coba lagi.';}
+            finally{if(valid())btn.disabled=false;}
         };
         window.gaEmployeeForgot=async event=>{
             event.preventDefault();
@@ -1666,6 +1731,7 @@ document.addEventListener('click',event=>{
             } finally {clearTimeout(slowTimer); btn.disabled=false; btn.removeAttribute('aria-busy'); document.getElementById('login-spinner').classList.add('hidden-element'); document.getElementById('login-text').textContent=timedOut?'MUAT ULANG':'LOG IN'; document.getElementById('login-password').value=''; if(timedOut){btn.type='button';btn.onclick=()=>location.reload();}}
         };
         window.handleLogout = function() {
+            ++gaRegistrationEpoch;document.getElementById('ga-registration-list').replaceChildren();document.getElementById('ga-registration-status').textContent='';document.getElementById('ga-registration-refresh').disabled=false;
             gaSharedClear();clearMedia(); users=[]; window.fbLogout().catch(console.error);
             for(const id of ['ga-admin-new','ga-current-password','my-profile-password','ga-profile-email'])document.getElementById(id).value='';
             const resetMail=document.getElementById('ga-admin-mail');resetMail.removeAttribute('href');resetMail.classList.add('hidden-element');
@@ -2080,7 +2146,7 @@ document.addEventListener('click',event=>{
                 if (sec) sec.classList.toggle('hidden-element', t !== tab);
             });
             
-            if (tab === 'users') renderUserList();
+            if (tab === 'users') {renderUserList();void window.gaRegistrationList();}
             if (tab === 'all-logs') { updateAdminUserDatalist(); renderAllLogs(); }
             if (tab === 'news') { resetNewsForm(); renderNewsAdmin(); }
             if (tab === 'links') { renderAdminLinkOptions(); renderAdminLinkList(); }
@@ -4335,7 +4401,7 @@ document.addEventListener('click',event=>{
             initRealtimeSync();
             if(window.GA_DEMO){
                 document.getElementById('ga-login-form').classList.add('hidden-element');
-                document.getElementById('ga-demo-login').classList.remove('hidden-element');
+                document.getElementById('ga-demo-login').classList.remove('hidden-element');document.getElementById('ga-register-entry').classList.add('hidden-element');
                 document.getElementById('ga-demo-banner').classList.remove('hidden-element');
             } else if(!window.GA_CONFIG.firebase.projectId || !window.GA_CONFIG.firebase.apiKey){
                 const e=document.getElementById('login-error');e.textContent='Firebase Global Aviation belum dikonfigurasi.';e.classList.remove('hidden-element');
