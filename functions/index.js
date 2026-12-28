@@ -5,24 +5,6 @@ const {getFirestore}=require('firebase-admin/firestore');
 const {createHash}=require('node:crypto');
 initializeApp();
 const db=getFirestore(),auth=getAuth(),tenant='global-aviation-attendance',base='artifacts/'+tenant+'/public/data';
-// Subscription is checked on the trusted server, not in the browser.
-const TEMPORARY_PLANS=new Set(['12_months','24_months','trial_7','trial_14','trial_30']);
-function millis(value) {
-  if(!value||typeof value.toMillis!=='function')return NaN;
-  const n=value.toMillis();
-  return Number.isFinite(n)?n:NaN;
-}
-async function requireActiveSubscription() {
-  let snap;
-  try {snap=await db.doc('skyopsSubscription/license').get();}
-  catch {throw new HttpsError('unavailable','Unable to verify the company subscription.');}
-  const license=snap.exists?snap.data():null;
-  const now=millis(snap.readTime),start=millis(license?.periodStart),end=millis(license?.expiresAt);
-  const active=license&&Number.isFinite(now)&&Number.isFinite(start)&&start<=now&&
-    ((license.plan==='lifetime'&&license.expiresAt===null)||
-      (TEMPORARY_PLANS.has(license.plan)&&Number.isFinite(end)&&end>start&&now<end));
-  if(!active)throw new HttpsError('permission-denied','Company subscription inactive or expired.');
-}
 const options={region:'asia-southeast2',maxInstances:10};
 const fail=(msg='Data tidak valid')=>{throw new HttpsError('invalid-argument',msg)};
 const check=(v,msg)=>{if(!v)fail(msg)};
@@ -45,7 +27,6 @@ async function ordinaryLeave(uid,email){
 exports.attendanceEmployeeReset=onCall({...options,maxInstances:3,timeoutSeconds:60},async req=>{
  const raw=typeof req.data?.email==='string'?req.data.email.trim():'';
  check(raw.length<=254&&/^[^\s@<>(),;:"]+@[^\s@<>(),;:"]+\.[^\s@<>(),;:"]+$/.test(raw),'Masukkan email yang valid');
- await requireActiveSubscription();
  const email=raw.toLowerCase(),hash=v=>createHash('sha256').update(v).digest('hex');
  const now=Date.now(),windowMs=3600000,rate=db.collection(base+'/employeeResetRate');
  const refs=[rate.doc('global'),rate.doc('ip-'+hash(req.rawRequest.ip||'unknown')),rate.doc('email-'+hash(email))];
@@ -223,7 +204,6 @@ async function hrLinkAction(req,a,action,d){
 }
 exports.attendanceAccount=onCall(options,async req=>{
  const a=actor(req);
- await requireActiveSubscription();
  const actionName=req.data?.action;
  if(['hrLinkList','hrLinkApply','hrLinkRemove'].includes(actionName))return hrLinkAction(req,a,actionName,req.data?.data||{});
  if(['personalMenuList','personalMenuSave','personalMenuDelete'].includes(actionName))return personalMenus(a,actionName,req.data?.data||{});
@@ -292,7 +272,6 @@ function log(d,docId){const fields=['id','userId','userName','userPosition','use
 function settings(d,k){if(k==='hrcv'){check(keys(d,['url','enabled'])&&d.url==='https://newglobalaviation2026.github.io/HR-CV-Personel/cloud.html'&&typeof d.enabled==='boolean');}else if(k==='leave'){check(keys(d,['url'])&&str(d.url,2048));if(d.url!==''){let u;try{u=new URL(d.url);}catch{deny();}check(u.protocol==='https:'&&u.hostname&&!u.username&&!u.password);}}else if(k==='branding'){check(keys(d,['logo','shape'])&&typeof d.logo==='string'&&d.logo.length<=650000&&/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(d.logo)&&['rounded','circle','square','original'].includes(d.shape));}else if(k==='offices'){check(keys(d,['points'])&&Array.isArray(d.points)&&d.points.length<=30&&d.points.every(p=>keys(p,['name','lat','lng','radius'])&&coord(p)&&str(p.name,100)&&p.name.trim()&&Number.isInteger(p.radius)&&p.radius>=1&&p.radius<=100000));}else if(k==='worklists'){check(keys(d,['types','roles'],[])&&Object.keys(d).length>0&&Object.values(d).every(v=>Array.isArray(v)&&v.length<=100&&v.every(x=>str(x,150))));}else if(k==='config'){const s=d.schedule;check(keys(d,['schedule'])&&keys(s,['weekday','saturday','holiday']));for(const k of ['weekday','saturday'])check(keys(s[k],['in','out','ot'])&&Object.values(s[k]).every(x=>typeof x==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(x)));check(keys(s.holiday,['date','name'])&&str(s.holiday.date,10)&&str(s.holiday.name,150));}else deny();}
 exports.attendanceWrite=onCall(options,async req=>{
  const a=actor(req),{path,data,remove,merge}=req.data||{};
- await requireActiveSubscription();
  if(typeof path!=='string'||!path.startsWith(base+'/'))deny();
  const parts=path.slice(base.length+1).split('/');check(parts.length===2);const [c,k]=parts;id(k);const ref=db.doc(path);
  if(remove){if(c==='logs'&&a.role==='admin'){await db.runTransaction(async tx=>{const old=(await tx.get(ref)).data();if(old){const ar=db.doc(base+'/active/'+id(old.userId));const active=await tx.get(ar);if(active.data()?.logId===k)tx.delete(ar);}tx.delete(ref);});return {ok:true}}if(c==='news'&&['admin','news_admin'].includes(a.role)){await ref.delete();return {ok:true}}deny();}
