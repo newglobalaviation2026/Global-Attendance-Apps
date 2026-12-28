@@ -451,13 +451,13 @@
                 <section class="ga-settings-card"><h3><i class="fas fa-user-shield"></i> Akun Administrator</h3><p class="ga-help">Username: admin. Password lama tidak dapat ditampilkan. Hanya Super Admin dapat mereset akun ini.</p><label class="ga-field-label">Email pemulihan admin</label><p id="ga-admin-email" class="text-xs">Belum dimuat</p><button type="button" class="ga-outline-button rounded-xl p-2 text-xs" onclick="gaLoadAdminRecovery()">Muat data admin</button><label class="ga-field-label">Password baru admin</label><div class="flex gap-2"><input id="ga-admin-new" type="password" autocomplete="new-password" class="ga-input flex-1 min-w-0" placeholder="Minimal 12 karakter"><button type="button" class="ga-outline-button px-3 rounded-xl" aria-label="Tampilkan atau sembunyikan password" onclick="const e=document.getElementById('ga-admin-new');e.type=e.type==='password'?'text':'password'"><i class="fas fa-eye"></i></button></div><div class="flex flex-wrap gap-2 mt-3"><button type="button" class="ga-gold-button rounded-xl p-3 text-xs" onclick="gaAdminRecovery(true)">Ubah Password Admin</button><button type="button" class="ga-outline-button rounded-xl p-3 text-xs" onclick="gaAdminRecovery(false)">Siapkan Link Reset</button></div><a id="ga-admin-mail" class="hidden-element ga-outline-button rounded-xl p-3 text-xs block mt-2" href="#">Buka Email &amp; Kirim Link Reset</a><p id="ga-admin-recovery-status" class="ga-status" role="status"></p></section>
                 <section class="ga-settings-card">
                     <h3><i class="fas fa-link"></i> Sinkronisasi Akun Cuti</h3>
-                    <p class="ga-help">Khusus Super Admin. Hanya karyawan biasa; akun Head Department dan pengelola tidak dapat dihubungkan.</p>
+                    <p class="ga-help">Khusus Super Admin. Aktivasi Cuti karyawan biasa dilakukan HRD; akun Head Department dan pengelola berbeda.</p>
                     <div id="ga-shared-list" class="max-h-52 overflow-y-auto rounded-xl border border-slate-200 p-2 text-xs" aria-live="polite">Memuat otomatis...</div>
                     <label class="ga-field-label" for="ga-shared-select">Pilih karyawan</label>
                     <select id="ga-shared-select" class="ga-input" onchange="gaSharedCheck()"><option value="">Pilih karyawan</option></select>
-                    <p id="ga-shared-info" class="ga-help whitespace-pre-line"></p><p class="ga-help">Hubungkan Cuti terlebih dahulu, lalu HR &amp; CV. Akun Cuti harus sudah aktif sebagai karyawan biasa dengan email yang sama; Head Department dan pengelola tetap memakai akses terpisah.</p><a href="https://newglobalaviation2026.github.io/Leaves-Global-Aviation/" target="_blank" rel="noopener noreferrer" class="ga-outline-button block text-center py-2 rounded-xl text-xs font-bold mt-2">Buka Aplikasi Cuti</a>
+                    <p id="ga-shared-info" class="ga-help whitespace-pre-line"></p><p class="ga-help">Absensi adalah akun utama. Aktifkan profil Cuti melalui HRD pada menu Karyawan dan Simpan Saldo. HR &amp; CV dihubungkan dengan akun Absensi; tidak perlu menghubungkan akun Crew Room. Integrasi lama tetap dipertahankan.</p><a href="https://newglobalaviation2026.github.io/Leaves-Global-Aviation/" target="_blank" rel="noopener noreferrer" class="ga-outline-button block text-center py-2 rounded-xl text-xs font-bold mt-2">Buka Aplikasi Cuti</a>
                     <div id="ga-shared-controls" class="hidden-element">
-                        <label class="ga-field-label"><input type="checkbox" id="ga-shared-confirm"> Saya memastikan identitas sama dan bukan Head Department / pengelola. Menghubungkan akan menonaktifkan login Absensi lama.</label>
+                        <label class="ga-field-label"><input type="checkbox" id="ga-shared-confirm"> Saya memastikan identitas sama dan menyetujui perubahan integrasi lama.</label>
                         <label class="ga-field-label" for="ga-shared-ownerpass">Password Super Admin</label>
                         <input id="ga-shared-ownerpass" class="ga-input" type="password" autocomplete="current-password">
                         <div id="ga-shared-unlink-fields" class="hidden-element">
@@ -1150,7 +1150,7 @@
     <script src="https://newglobalaviation2026.github.io/Crew-Room/subscription-legacy-guard.js?v=ga-20261228"></script>
 <script type="module" src="./ga-2-registration-20261228.js"></script>
 <script src="./ga-3-6726074935046278.js"></script>
-    <script src="./ga-4-integration-fix-20261228.js"></script>
+    <script src="./ga-4-integration-fix-20261228.js?v=attendance-primary-uid"></script>
 <!-- GA_FRESH_EMBED_V1: refresh only known Global Aviation embedded modules; preserve SSO parameters. -->
 <script>
 (function(){
@@ -1172,3 +1172,4 @@
 <script type="module" src="./ga-6-4fdcb8bb0ef0466e.js"></script>
 </body>
 </html>
+
