@@ -1,17 +1,15 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-<!-- GA_FRESH_OPEN_V1: network-fresh top-level entry, preserving all app/session parameters. -->
+<!-- GA_FRESH_OPEN_V2: network-first navigation; never reload on startup. -->
 <script>
 (function(){
-  if(window.top!==window.self||navigator.onLine===false)return;
   try{
-    const u=new URL(location.href), key='_ga_fresh';
-    if(u.searchParams.has(key)){u.searchParams.delete(key);history.replaceState(history.state,'',u.href);return;}
-    if(u.searchParams.has('attendance_sso'))return;
-    u.searchParams.set(key,Date.now().toString(36)+'-'+Math.random().toString(36).slice(2));
-    location.replace(u.href);
-  }catch(e){console.warn('Fresh navigation unavailable',e);}
+    const u=new URL(location.href);
+    if(!u.searchParams.has('_ga_fresh'))return;
+    u.searchParams.delete('_ga_fresh');
+    history.replaceState(history.state,'',u.href);
+  }catch(_){}
 })();
 </script>
 
