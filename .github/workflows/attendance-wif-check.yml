@@ -24,3 +24,5 @@ jobs:
       - uses: google-github-actions/setup-gcloud@v3
       - name: Verify read-only Cloud Functions access
         run: gcloud functions list --project=e-project-aviation --regions=asia-southeast2 --format='table(name,state)' 
+
+# Activate verification after dedicated GCP identity bootstrap completed.
