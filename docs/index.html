@@ -480,11 +480,14 @@
                 </section>
                 <section class="ga-settings-card">
                     <h3><i class="fas fa-id-card"></i> Integrasi HR &amp; CV Personel</h3>
-                    <p class="ga-help">Pasangkan akun Absensi dengan profil HR &amp; CV yang sudah dibuat. Pilih kedua nama, periksa identitas, lalu hubungkan.</p>
+                    <p class="ga-help">Buat profil awal HR &amp; CV dari data Absensi. CV lama tetap utuh; profil yang sudah ada dapat dihubungkan setelah identitas diperiksa.</p>
                     <div id="hrlink-list" class="max-h-52 overflow-y-auto rounded-xl border border-slate-200 p-2 text-xs" aria-live="polite">Memuat otomatis...</div>
                     <label class="ga-field-label">Karyawan Absensi</label><select id="hrlink-staff" class="ga-input" onchange="gaHRLinkSelect()"><option value="">Pilih karyawan</option></select>
                     <label class="ga-field-label">Personel HR &amp; CV</label><select id="hrlink-person" class="ga-input" onchange="gaHRLinkPreview()"><option value="">Pilih personel</option></select>
-                    <p id="hrlink-info" class="ga-help whitespace-pre-line"></p><p class="ga-help">Profil dengan email yang sama akan disarankan otomatis. Jika belum tersedia, buat profil terlebih dahulu di HR &amp; CV; selalu periksa identitas sebelum menghubungkan.</p><a href="https://newglobalaviation2026.github.io/HR-CV-Personel/" target="_blank" rel="noopener noreferrer" class="ga-outline-button block text-center py-2 rounded-xl text-xs font-bold mt-2">Buka HR &amp; CV</a>
+                    <p id="hrlink-info" class="ga-help whitespace-pre-line"></p><p class="ga-help">Profil dengan email yang sama akan disarankan otomatis. Gunakan tombol buat profil jika belum ada CV; data lama tidak ditimpa.</p><a href="https://newglobalaviation2026.github.io/HR-CV-Personel/" target="_blank" rel="noopener noreferrer" class="ga-outline-button block text-center py-2 rounded-xl text-xs font-bold mt-2">Buka HR &amp; CV</a>
+                    <button type="button" id="hrlink-create" disabled onclick="gaHRProvision(false)" class="ga-gold-button w-full py-3 rounded-xl font-bold text-xs mt-3">Buat Profil CV dari Absensi</button>
+                    <button type="button" id="hrlink-create-all" disabled onclick="gaHRProvision(true)" class="ga-outline-button rounded-xl p-3 text-xs w-full mt-2">Buat Profil CV Semua yang Belum Terhubung</button>
+                    <p class="ga-help">Nama, jabatan, divisi, rank dan data pribadi yang tersedia disalin sekali. Karyawan melengkapi CV sendiri. Profil lama atau identitas berbeda perlu diperiksa.</p>
                     <label class="flex gap-2 text-xs mt-2"><input type="checkbox" id="hrlink-confirm"> Saya telah memeriksa bahwa kedua profil adalah orang yang sama.</label>
                     <label class="ga-field-label">Password Super Admin</label><input id="hrlink-password" type="password" autocomplete="current-password" class="ga-input">
                     <button type="button" id="hrlink-apply" disabled onclick="gaHRLinkApply(false)" class="ga-gold-button w-full py-3 rounded-xl font-bold text-xs mt-3">Hubungkan Akun</button>
@@ -1150,7 +1153,7 @@
     <script src="https://newglobalaviation2026.github.io/Crew-Room/subscription-legacy-guard.js?v=ga-20261228"></script>
 <script type="module" src="./ga-2-registration-20261228.js"></script>
 <script src="./ga-3-6726074935046278.js"></script>
-    <script src="./ga-4-integration-fix-20261228.js?v=attendance-primary-uid"></script>
+    <script src="./ga-4-integration-fix-20261228.js?v=attendance-hr-seed-v1"></script>
 <!-- GA_FRESH_EMBED_V1: refresh only known Global Aviation embedded modules; preserve SSO parameters. -->
 <script>
 (function(){
