@@ -930,6 +930,11 @@
                     <p class="text-[8px] font-black text-slate-400 uppercase mb-1">Username</p>
                     <p id="my-profile-username" class="text-xs font-bold text-slate-700">-</p>
                 </div>
+                <div class="bg-slate-50 p-4 rounded-2xl border border-slate-100">
+                    <label for="ga-attendance-voice" class="flex items-center justify-between gap-3 text-xs font-bold text-slate-700"><span><i class="fas fa-volume-up mr-2 text-blue-600" aria-hidden="true"></i>Notifikasi Suara Absensi</span><input id="ga-attendance-voice" type="checkbox" checked onchange="gaSetAttendanceVoice(this.checked)" class="w-5 h-5 accent-blue-600"></label>
+                    <p id="ga-attendance-voice-status" class="text-[10px] text-slate-500 mt-2">Pengaturan tersimpan di perangkat ini.</p>
+                    <button id="ga-attendance-voice-test" type="button" onclick="gaTestAttendanceVoice()" class="mt-3 px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 disabled:opacity-40">Tes suara</button>
+                </div>
                 <div class="pt-4 border-t border-slate-100">
                     <label class="text-[10px] font-black text-blue-600 uppercase mb-2 block">Ubah Password</label>
                     <p class="ga-help">Password lama tidak dapat ditampilkan. Masukkan password saat ini untuk konfirmasi.</p><label class="ga-field-label">Password saat ini</label><div class="flex gap-2"><input id="ga-current-password" type="password" autocomplete="current-password" class="ga-input flex-1 min-w-0" placeholder="Password saat ini"><button type="button" class="ga-outline-button px-3 rounded-xl" aria-label="Tampilkan atau sembunyikan password" onclick="const e=document.getElementById('ga-current-password');e.type=e.type==='password'?'text':'password'"><i class="fas fa-eye"></i></button></div><label class="ga-field-label">Password baru (opsional)</label><div class="flex gap-2"><input id="my-profile-password" type="password" autocomplete="new-password" class="ga-input flex-1 min-w-0" placeholder="Password baru"><button type="button" class="ga-outline-button px-3 rounded-xl" aria-label="Tampilkan atau sembunyikan password" onclick="const e=document.getElementById('my-profile-password');e.type=e.type==='password'?'text':'password'"><i class="fas fa-eye"></i></button></div>
@@ -1153,7 +1158,7 @@
     <script src="https://newglobalaviation2026.github.io/Crew-Room/subscription-legacy-guard.js?v=ga-20261228"></script>
 <script type="module" src="./ga-2-registration-20261228.js"></script>
 <script src="./ga-3-6726074935046278.js"></script>
-    <script src="./ga-4-integration-fix-20261228.js?v=attendance-hr-seed-v1"></script>
+    <script src="./ga-4-integration-fix-20261228.js?v=pwa-202612281835"></script>
 <!-- GA_FRESH_EMBED_V1: refresh only known Global Aviation embedded modules; preserve SSO parameters. -->
 <script>
 (function(){
