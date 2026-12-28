@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
+<script src="../Crew-Room/subscription-legacy-guard.js?v=ga-20261228-v1"></script>
+
 <style id="ga-native-fade-v2">
 @view-transition{navigation:auto}
 ::view-transition-old(root),::view-transition-new(root){animation-duration:140ms;animation-timing-function:ease-out}
@@ -1196,12 +1198,13 @@ document.addEventListener('click',event=>{
         const app = initializeApp(firebaseConfig);
         const auth = initializeAuth(app, {persistence: inMemoryPersistence});
         const db = getFirestore(app);
+        const gaLicenseGuard=window.gaMountLegacyLicenseGuard({watchAuth:fn=>auth.onAuthStateChanged(fn),watchLicense:(next,err)=>onSnapshot(doc(db,'skyopsSubscription','license'),{includeMetadataChanges:true},next,err)});
         window.fbDb = db;
         window.fbAuth = auth;
         window.fbAppId = appId;
         window.fbDoc = doc;
-        window.fbSetDoc = (target,data,options) => httpsCallable(fn,'attendanceWrite')({path:target.path,data,merge:!!options?.merge});
-        window.fbDeleteDoc = target => httpsCallable(fn,'attendanceWrite')({path:target.path,remove:true});
+        window.fbSetDoc = async (target,data,options) => {await gaLicenseGuard.requireActive();return httpsCallable(fn,'attendanceWrite')({path:target.path,data,merge:!!options?.merge});};
+        window.fbDeleteDoc = async target => {await gaLicenseGuard.requireActive();return httpsCallable(fn,'attendanceWrite')({path:target.path,remove:true});};
         
         window.fbCollection = collection;
         window.fbOnSnapshot = onSnapshot;
@@ -1244,8 +1247,9 @@ document.addEventListener('click',event=>{
         window.fbChangePassword = p => updatePassword(auth.currentUser,p);
         window.fbReauth = async p => {await reauthenticateWithCredential(auth.currentUser,EmailAuthProvider.credential(auth.currentUser.email,p));await auth.currentUser.getIdToken(true);};
         window.fbEmployeeReset = email => httpsCallable(fn,'attendanceEmployeeReset')({email});
-        window.fbAccount = (action,data) => httpsCallable(fn,'attendanceAccount')({action,data});
+        window.fbAccount = async (action,data) => {await gaLicenseGuard.requireActive();return httpsCallable(fn,'attendanceAccount')({action,data});};
         window.fbUpload = async (value, folder) => {
+            await gaLicenseGuard.requireActive();
             if (typeof value !== 'string' || !value.startsWith('data:image/')) return value ?? null;
             const blob = await (await fetch(value)).blob();
             if (!['image/jpeg','image/png','image/webp'].includes(blob.type) || blob.size > 5*1024*1024) throw Error('Foto tidak valid');
@@ -1253,7 +1257,7 @@ document.addEventListener('click',event=>{
             await uploadBytes(ref(storage,path),blob,{contentType:blob.type});
             return path;
         };
-        window.fbMedia = path => getBlob(ref(storage,path),5*1024*1024);
+        window.fbMedia = async path => {await gaLicenseGuard.requireActive();return getBlob(ref(storage,path),5*1024*1024);};
     
           } catch (error) { console.error("Global Aviation server:",error); }
         }
