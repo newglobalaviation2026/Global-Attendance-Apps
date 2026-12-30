@@ -4367,7 +4367,18 @@ window.gaReleaseSafeToReload=(visible)=>{try{return !!(false)}catch(_){return fa
       if(claims.attendanceTenant!=='global-aviation-attendance'||claims.attendanceRole!=='user')return notify('SSO Cuti hanya tersedia untuk akun karyawan Absensi yang terverifikasi.');
       // Allow SSO only to the known official Leave app, never to a configurable arbitrary URL.
       const nonce=crypto.randomUUID();
-      launch={nonce,uid:user.uid,expires:Date.now()+120000,busy:false};
+      const state={nonce,uid:user.uid,expires:Date.now()+120000,busy:false,tokenWork:null};
+      launch=state;
+      // Start the callable while the embedded Leave page and its SDK load.
+      // Keep the token only in this launch's memory and retain the nonce handshake.
+      state.tokenWork=(async()=>{
+        const {getFunctions,httpsCallable}=await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-functions.js');
+        if(launch!==state||window.fbAuth?.currentUser?.uid!==state.uid)throw Error('Sesi Absensi berubah.');
+        const f=getFunctions(window.fbAuth.app,'asia-southeast2');
+        const result=await httpsCallable(f,'leaveSso')({});
+        if(typeof result.data?.token!=='string'||!result.data.token)throw Error('Token Cuti tidak tersedia.');
+        return {token:result.data.token};
+      })().catch(err=>({error:err.message||'SSO gagal.'}));
       const url=new URL(leaveURL);url.searchParams.set('attendance_sso',nonce);
       window.openWebView(url.href,'MENU CUTI');
     }catch(e){if(typeof showCustomAlert==='function')showCustomAlert('Tidak dapat membuka Cuti: '+e.message);else alert('Tidak dapat membuka Cuti: '+e.message);}
@@ -4379,11 +4390,12 @@ window.gaReleaseSafeToReload=(visible)=>{try{return !!(false)}catch(_){return fa
     if(e.data.type!=='GA_LEAVE_READY'||state.busy||Date.now()>state.expires||window.fbAuth?.currentUser?.uid!==state.uid)return;
     state.busy=true;
     try{
-      const {getFunctions,httpsCallable}=await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-functions.js');
-      const f=getFunctions(window.fbAuth.app,'asia-southeast2');
-      const result=await httpsCallable(f,'leaveSso')({});
+      const result=await state.tokenWork;
       if(launch!==state||window.fbAuth?.currentUser?.uid!==state.uid||frame.contentWindow!==e.source)return;
-      e.source.postMessage({type:'GA_LEAVE_TOKEN',nonce:state.nonce,token:result.data.token},leaveURL.origin);
+      if(result.error)throw Error(result.error);
+      if(Date.now()>state.expires)throw Error('Sesi Cuti kedaluwarsa. Buka kembali menu Cuti.');
+      e.source.postMessage({type:'GA_LEAVE_TOKEN',nonce:state.nonce,token:result.token},leaveURL.origin);
+      state.tokenWork=null;
     }catch(err){
       if(launch===state)e.source.postMessage({type:'GA_LEAVE_ERROR',nonce:state.nonce,message:err.message||'SSO gagal.'},leaveURL.origin);
     }
